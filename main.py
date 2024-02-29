@@ -35,7 +35,6 @@ class Main(tk.Frame):
         self.flag = True
         self.tree = ttk.Treeview(self, columns=column_names,
                                  height=39, show='headings')
-        self.tree.configure('Custom.Treeview', background='black')
 
         self.tree.tag_configure('table', background="#ededed")
         self.tree.tag_configure('table1', background="white")
