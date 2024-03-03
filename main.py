@@ -1,78 +1,205 @@
 import tkinter as tk
 from tkinter import ttk
+import customtkinter as ctk
 import sqlite3
 from config import *
 
-class Main(tk.Frame):
-    def __init__(self, root):
-        super().__init__(root)
+ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
+ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
+
+
+class App(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.title("База данных")
+        self.geometry(f"{1100}x{580}")
+        self.table = None
         self.init_main()
-        self.db = db
-        self.flag = False
 
     def init_main(self):
-        toolbar = tk.Frame(bg='#d7d8e0', bd=2)
-        toolbar.pack(side=tk.LEFT, fill=tk.Y)
+        self.grid_columnconfigure(4, weight=1)
+        self.toolbar = ctk.CTkFrame(self, width=50, height=50, corner_radius=0)
+        self.toolbar.grid(row=0, column=0, columnspan=5, sticky='ew')
+        self.toolbar.grid_columnconfigure(0, weight=1)
 
-        self.table_img = tk.PhotoImage(file="table.png")
-        btn_open_dialog = tk.Button(toolbar, text='Выбрать таблицу', command=self.open_dialog, bg='#d7d8e0', bd=0,
-                                    compound=tk.TOP, image=self.table_img)
-        btn_open_dialog.pack(side=tk.TOP, ipady=10, fill=tk.BOTH)
+        self.segments_btn = ctk.CTkSegmentedButton(self.toolbar, corner_radius=5, width=0, height=50)
+        self.segments_btn.grid(row=0, column=0, padx=(20, 20), pady=(10, 10), sticky="ew")
+        self.segments_btn.configure(values=['Главная', 'Таблицы', 'Выборка', 'Отчеты', 'О программе'],
+                                    font=('Arial', 17),
+                                    text_color='black', unselected_color='#ebebeb', fg_color='#dbdbdb', corner_radius=7,
+                                    command=self.show_interface)
+        self.segments_btn.set('Главная')
 
-        self.calculate_img = tk.PhotoImage(file='calculate.png')
-        btn_open_calculate_dialog = tk.Button(toolbar, text='Расчеты', command=self.open_calculate_dialog, bg='#d7d8e0',
-                                              bd=0, compound=tk.TOP, image=self.calculate_img)
-        btn_open_calculate_dialog.pack(side=tk.TOP, ipady=10, fill=tk.BOTH)
+        self.make_main_interface()
 
-        self.find_img = tk.PhotoImage(file='find.png')
-        btn_open_find_dialog = tk.Button(toolbar, text='Поиск', bg='#d7d8e0',
-                                              bd=0, compound=tk.TOP, image=self.find_img)
-        btn_open_find_dialog.pack(side=tk.TOP, ipady=10, fill=tk.BOTH)
+
+    def show_interface(self, value):
+        if value == 'Главная':
+            self.page.grid_remove()
+            self.make_main_interface()
+        elif value == 'Таблицы':
+            self.page.grid_remove()
+            self.make_table_interface()
+
+    def make_main_interface(self):
+        self.page = ctk.CTkFrame(self, fg_color='#dbdbdb')
+        self.page.grid(row=1, column=0, columnspan=5, pady=30)
+
+    def make_table_interface(self):
+        self.page = ctk.CTkFrame(self, fg_color='#ebebeb') #ebebeb
+        self.page.grid(row=1, column=0, rowspan=6, columnspan=5, pady=30, sticky='nsew')
+
+        self.window_1 = ctk.CTkFrame(self.page, width=300, height=300)
+        self.window_1.grid(row=0, column=0, rowspan=6, padx=30, pady=0, sticky='nsew')
+
+        self.logo1 = ctk.CTkLabel(self.window_1, text='Исходные таблицы:', anchor=tk.CENTER,
+                                 width=300, font=('Arial', 15))
+        self.logo1.grid(row=0, column=0, padx=(0, 0), pady=(15, 8))
+
+        self.optionmenu1 = ctk.CTkOptionMenu(self.window_1, dynamic_resizing=False,
+                                            values=VALUES_CB, width=180)
+        self.optionmenu1.grid(row=1, column=0, padx=(15, 0), pady=0, sticky='w')
+
+        self.show_btn1 = ctk.CTkButton(self.window_1, text='Показать таблицу', anchor=tk.W, command=self.open_table1)
+        self.show_btn1.grid(row=2, column=0, padx=(15, 0), pady=(10, 0), sticky='w')
+
+        self.logo2 = ctk.CTkLabel(self.window_1, text='Расчетные таблицы:', anchor=tk.CENTER,
+                                  width=300, font=('Arial', 15))
+        self.logo2.grid(row=3, column=0, padx=(0, 0), pady=(15, 8))
+
+        self.optionmenu2 = ctk.CTkOptionMenu(self.window_1, dynamic_resizing=False,
+                                             values=VALUES_CB_CALCULATE, width=240)
+        self.optionmenu2.grid(row=4, column=0, padx=(15, 0), pady=(0, 0), sticky='w')
+
+        self.show_btn2 = ctk.CTkButton(self.window_1, text='Показать расчеты', anchor=tk.W, command=self.open_table2)
+        self.show_btn2.grid(row=5, column=0, padx=(15, 0), pady=(10, 0), sticky='w')
+
+        self.window_2 = ctk.CTkFrame(self.page, width=300, height=300)
+        self.window_2.grid(row=0, column=1, rowspan=6, padx=30, pady=0, sticky='nsew')
+
+
+    def open_table1(self):
+        Table(self.optionmenu1.get())
+
+    def open_table2(self):
+        Table(self.optionmenu2.get())
+
+
+class Table(ctk.CTkToplevel):
+    def __init__(self, table):
+        super().__init__()
+        self.title(table)
+        self.resizable(False, True)
+        self.after(40, self.focus)
+        self.db = db
+        self.table = table
+        self.create_table(self.table)
+
+    def create_table(self, table='Субъекты'):
+        if table in VALUES_CB:
+            self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
+            column_names = tuple([i[1] for i in self.db.c.fetchall()])
+            self.make_tree(column_names)
+
+            self.db.c.execute(f'''SELECT * FROM {CONSTANTS[table]}''')
+            row = self.change_foreign_key(self.db.c.fetchall(), table, len(column_names))
+
+            self.size(len(column_names), len(row))
+
+            self.show_table(row)
+        else:
+            self.make_calculations(table)
+
+    def size(self, columns, rows):
+        if rows < 36:
+            self.geometry(f'{60 + (columns - 1) * 200}x{(rows) * 23 + 25}+400+100')
+        else:
+            self.geometry(f'{60 + (columns - 1) * 200}x{727}+400+100')
 
     def make_tree(self, column_names):
-        if self.flag:
-            self.tree.grid_remove()
-        self.flag = True
         self.tree = ttk.Treeview(self, columns=column_names,
-                                 height=39, show='headings')
+                                 height=60, show='headings')
 
         self.tree.tag_configure('table', background="#ededed")
         self.tree.tag_configure('table1', background="white")
 
         for i in range(len(column_names)):
-            if i == 0:
-                self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]], command=lambda c=column_names[i]: self.sort_tree_column(c, False))
+            if column_names[i] in 'idgod':
+                self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
+                                  command=lambda c=column_names[i]: self.sort_tree_column(c, False))
                 self.tree.column(column_names[i], width=40, anchor=tk.W)
                 continue
-            self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]], command=lambda c=column_names[i]: self.sort_tree_column(c, False))
+            self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
+                              command=lambda c=column_names[i]: self.sort_tree_column(c, False))
             self.tree.column(column_names[i], width=200, anchor=tk.CENTER)
 
         ysb = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.tree.yview)
-        self.tree.configure(yscroll=ysb.set)
+        self.tree.configure(yscrollcommand=ysb.set)
         self.tree.grid(row=0, column=0, sticky=tk.W)
         ysb.grid(row=0, column=1, sticky=tk.N + tk.S)
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
 
+    def change_foreign_key(self, lst, table, count_columns):
+        if count_columns > 2:
+            if CONSTANTS[table] in 'cowmilk':
+                name = TABLES[-1]
+            else:
+                id_name = TABLES.index(CONSTANTS[table]) - 1
+                name = TABLES[id_name]
+            for i in range(len(lst)):
+                lst[i] = list(lst[i])
+                self.db.c.execute(
+                    f'''SELECT DISTINCT {name}.nazvanie FROM {name} JOIN {CONSTANTS[table]} ON {name}.id = {lst[i][-1]}''')
+                lst[i][-1] = self.db.c.fetchall()[0][0]
+        return lst
+
     def show_table(self, values):
         flag = True
         for r in values:
             if flag:
-                self.tree.insert('', tk.END, values=r, tag='table')
+                self.tree.insert('', tk.END, values=r, tags='table')
                 flag = False
             else:
                 self.tree.insert('', tk.END, values=r)
                 flag = True
-    
-    def get_data(self, table='Субъекты'):
-        self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
-        column_names = tuple([i[1] for i in self.db.c.fetchall()])
 
-        self.make_tree(column_names)
+    def sort_tree_column(self, column, reverse):
+        items = self.tree.get_children('')
+        data = []
 
-        self.db.c.execute(f'''SELECT * FROM {CONSTANTS[table]}''')
-        row = self.change_foreign_key(self.db.c.fetchall(), table, len(column_names))
-        self.show_table(row)
+        for child in items:
+            if self.tree.set(child, column).isdigit():
+                data.append((int(self.tree.set(child, column)), child))
+                continue
+            else:
+                if '.' in self.tree.set(child, column):
+                    ind = self.tree.set(child, column).index('.')
+                    if self.tree.set(child, column)[ind + 1].isdigit() and self.tree.set(child, column)[
+                        ind - 1].isdigit():
+                        data.append((float(self.tree.set(child, column)), child))
+                        continue
+                    else:
+                        data.append((self.tree.set(child, column), child))
+                        continue
+                else:
+                    data.append((self.tree.set(child, column), child))
+                    continue
+
+        data.sort(reverse=reverse)
+
+        flag = True
+        for index, (_, child) in enumerate(data):
+            if flag:
+                self.tree.move(child, '', index)
+                self.tree.item(child, tags='table')
+                flag = False
+            else:
+                self.tree.move(child, '', index)
+                self.tree.item(child, tags=('table1',))
+                flag = True
+
+        self.tree.heading(column, command=lambda c=column: self.sort_tree_column(c, not reverse))
 
     def make_calculations(self, column_name):
         if column_name in VALUES_CB_CALCULATE[0]:
@@ -105,6 +232,9 @@ class Main(tk.Frame):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table, len(column_names))
+
+            self.size(len(column_names), len(row))
+
             self.show_table(row)
 
         if column_name in VALUES_CB_CALCULATE[1]:
@@ -136,6 +266,9 @@ class Main(tk.Frame):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table, len(column_names))
+
+            self.size(len(column_names), len(row))
+
             self.show_table(row)
 
         if column_name in VALUES_CB_CALCULATE[2]:
@@ -167,6 +300,9 @@ class Main(tk.Frame):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table, len(column_names))
+
+            self.size(len(column_names), len(row))
+
             self.show_table(row)
 
         if column_name in VALUES_CB_CALCULATE[3]:
@@ -212,6 +348,9 @@ class Main(tk.Frame):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table, len(column_names))
+
+            self.size(len(column_names), len(row))
+
             self.show_table(row)
 
         if column_name in VALUES_CB_CALCULATE[4]:
@@ -243,6 +382,9 @@ class Main(tk.Frame):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table, len(column_names))
+
+            self.size(len(column_names), len(row))
+
             self.show_table(row)
 
     def get_values(self, column_names, table):
@@ -250,114 +392,6 @@ class Main(tk.Frame):
                           {table}.{column_names[2]} FROM {table} ORDER BY god''')
         return self.db.c.fetchall()
 
-    def change_foreign_key(self, lst, table, count_columns):
-        if count_columns > 2:
-            if CONSTANTS[table] in 'cowmilk':
-                name = TABLES[-1]
-            else:
-                id_name = TABLES.index(CONSTANTS[table]) - 1
-                name = TABLES[id_name]
-            for i in range(len(lst)):
-                lst[i] = list(lst[i])
-                self.db.c.execute(
-                    f'''SELECT DISTINCT {name}.nazvanie FROM {name} JOIN {CONSTANTS[table]} ON {name}.id = {lst[i][-1]}''')
-                lst[i][-1] = self.db.c.fetchall()[0][0]
-        return lst
-
-    def sort_tree_column(self, column, reverse):
-        items = self.tree.get_children('')
-        data = []
-
-        for child in items:
-            if self.tree.set(child, column).isdigit():
-                data.append((int(self.tree.set(child, column)), child))
-                continue
-            else:
-                if '.' in self.tree.set(child, column):
-                    ind = self.tree.set(child, column).index('.')
-                    if self.tree.set(child, column)[ind+1].isdigit() and self.tree.set(child, column)[ind-1].isdigit():
-                        data.append((float(self.tree.set(child, column)), child))
-                        continue
-                    else:
-                        data.append((self.tree.set(child, column), child))
-                        continue
-                else:
-                    data.append((self.tree.set(child, column), child))
-                    continue
-
-        data.sort(reverse=reverse)
-
-        flag = True
-        for index, (_, child) in enumerate(data):
-            if flag:
-                self.tree.move(child, '', index)
-                self.tree.item(child, tags=('table',))
-                flag = False
-            else:
-                self.tree.move(child, '', index)
-                self.tree.item(child, tags=('table1',))
-                flag = True
-
-        self.tree.heading(column, command=lambda c=column: self.sort_tree_column(c, not reverse))
-
-    def open_dialog(self):
-        Child()
-
-    def open_calculate_dialog(self):
-        Calculate()
-
-class Child(tk.Toplevel):
-    def __init__(self):
-        super().__init__(root)
-        self.init_child()
-        self.view = app
-
-    def init_child(self):
-        self.title('Выбрать таблицу')
-        self.geometry('400x220+400+300')
-        self.resizable(False, False)
-
-        label_select = tk.Label(self, text='Выберите таблицу:')
-        label_select.place(x=50, y=80)
-
-        self.combobox = ttk.Combobox(self, values=VALUES_CB, state='readonly')
-        self.combobox.current(0)
-        self.combobox.place(x=200, y=80)
-
-        btn_cancel = ttk.Button(self, text='Закрыть', command=self.destroy)
-        btn_cancel.place(x=300, y=170)
-
-        btn_ok = ttk.Button(self, text='Показать таблицу', command=self.destroy)
-        btn_ok.place(x=180, y=170)
-        btn_ok.bind('<Button-1>', lambda event: self.view.get_data(self.combobox.get()))
-
-        self.grab_set()
-        self.focus_set()
-
-class Calculate(tk.Toplevel):
-    def __init__(self):
-        super().__init__()
-        self.init_calculate()
-        self.view = app
-
-    def init_calculate(self):
-        self.title('Расчеты')
-        self.geometry('400x220+400+300')
-        self.resizable(False, False)
-
-        label_select = tk.Label(self, text='Расчитать:')
-        label_select.place(x=20, y=80)
-
-        self.combobox = ttk.Combobox(self, values=VALUES_CB_CALCULATE, state='readonly', width=46)
-        self.combobox.current(0)
-        self.combobox.place(x=90, y=80)
-
-        btn_cancel = ttk.Button(self, text='Закрыть', command=self.destroy)
-        btn_cancel.place(x=300, y=170)
-
-        btn_ok = ttk.Button(self, text='Показать таблицу', command=self.destroy)
-        btn_ok.place(x=180, y=170)
-        btn_ok.bind('<Button-1>', lambda event: self.view.make_calculations(self.combobox.get()))
 class DB:
     def __init__(self):
         self.conn = sqlite3.connect('db.db')
@@ -365,12 +399,9 @@ class DB:
         self.conn.commit()
 
 
+
+
 if __name__ == "__main__":
-    root = tk.Tk()
+    app = App()
     db = DB()
-    app = Main(root)
-    app.pack()
-    root.title("База данных")
-    root.geometry("1565x810+200+100")
-    root.resizable(False, False)
-    root.mainloop()
+    app.mainloop()
