@@ -13,7 +13,8 @@ class App(ctk.CTk):
         super().__init__()
         self.title("База данных")
         self.geometry(f"{1100}x{580}")
-        self.table = None
+        self.db = db
+        self.row = None
         self.init_main()
 
     def init_main(self):
@@ -24,12 +25,12 @@ class App(ctk.CTk):
 
         self.segments_btn = ctk.CTkSegmentedButton(self.toolbar, corner_radius=5, width=0, height=50)
         self.segments_btn.grid(row=0, column=0, padx=(20, 20), pady=(10, 10), sticky="ew")
-        self.segments_btn.configure(values=['Главная', 'Таблицы', 'Выборка', 'Отчеты', 'О программе'],
+        self.segments_btn.configure(values=['Главная', 'Таблицы', 'Данные', 'Отчеты', 'О программе'],
                                     font=('Arial', 17),
                                     text_color='black', unselected_color='#ebebeb', fg_color='#dbdbdb', corner_radius=7,
                                     command=self.show_interface)
-        self.segments_btn.set('Главная')
 
+        self.segments_btn.set('Главная')
         self.make_main_interface()
 
 
@@ -42,8 +43,277 @@ class App(ctk.CTk):
             self.make_table_interface()
 
     def make_main_interface(self):
-        self.page = ctk.CTkFrame(self, fg_color='#dbdbdb')
-        self.page.grid(row=1, column=0, columnspan=5, pady=30)
+        column_names = []
+        _column_names = []
+        for table in VALUES_CB:
+            self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
+            column_names.extend([i[1] for i in self.db.c.fetchall()])
+
+        _column_names = column_names.copy()
+        column_idx = 1
+        for column in _column_names:
+            if column in 'id' or column in 'god' or 'id_' in column:
+                column_names.remove(column)
+            if column in 'nazvanie':
+                idx = column_names.index(column)
+                column_names[idx] = column + str(column_idx)
+                column_idx += 1
+        column_names.insert(0, 'god')
+        column_names.extend(VALUES_CB_CALCULATE)
+
+        self.page = ttk.Treeview(self, columns=column_names,
+                                 height=45, show='headings')
+
+        self.page.tag_configure('table', background="#ededed")
+        self.page.tag_configure('table1', background="white")
+
+        for i in range(len(column_names)):
+            if column_names[i] in 'god':
+                self.page.heading(column_names[i], text=CONSTANTS[column_names[i]])
+                self.page.column(column_names[i], width=40, anchor=tk.W)
+                continue
+            self.page.heading(column_names[i], text=CONSTANTS[column_names[i]],
+                              command=lambda c=column_names[i]: self.sort_tree_column(c, False))
+            self.page.column(column_names[i], width=200, anchor=tk.CENTER)
+
+        ysb = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.page.yview)
+        xsb = ttk.Scrollbar(self, orient=tk.HORIZONTAL, command=self.page.xview)
+        self.page.configure(yscrollcommand=ysb.set, xscrollcommand=xsb.set)
+        self.page.grid(row=1, column=0, rowspan=2, columnspan=5, sticky='new')
+        ysb.grid(row=1, column=5, sticky=tk.N + tk.S)
+        xsb.grid(row=2, column=0, columnspan=5, sticky=tk.W + tk.E)
+        self.grid_rowconfigure(1, weight=1)
+        self.page.grid_rowconfigure(0, weight=1)
+        self.page.grid_columnconfigure(0, weight=1)
+
+        if self.row is None:
+            self.db.c.execute(f'''
+    SELECT cow.god, subject.nazvanie, zona.nazvanie, raion.nazvanie, organization.nazvanie,
+    milk.proizvedeno_moloka, milk.proizvodstvennaya_sebestoimost_moloka, milk.realizovano_moloka,
+    milk.polnaya_sebestoimost_realizovanogo_moloka, milk.virychka_ot_realizacii_moloka, 
+    milk.gosudarstvennaya_podderska_molochnoy_otrasli, cow.srednegodovoe_pogolovie, cow.zatrati_na_molochnoe_stado, cow.priplod 
+    FROM subject 
+    join zona on subject.id = zona.id_subject 
+    join raion on zona.id = raion.id_zona
+    join organization on raion.id = organization.id_raion
+    join milk on milk.id_organization = organization.id
+    join cow on cow.id_organization = organization.id''')
+            row1 = tuple([i for i in self.db.c.fetchall()])
+            row2 = []
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'proizvedeno_moloka':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table)
+
+            table = 'cow'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'srednegodovoe_pogolovie':
+                    column_names.append(_column_names[i])
+
+            data_cow = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_milk)):
+                calc = round(data_milk[i][0] * 100 / data_cow[i][0], 2)
+                result.append(calc)
+
+            row2.append(tuple(result.copy()))
+
+
+            table = 'cow'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'priplod':
+                    column_names.append(_column_names[i])
+
+            data_cow = self.get_values(column_names, table)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'srednegodovoe_pogolovie':
+                    column_names.append(_column_names[i])
+
+            data_cow2 = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_cow)):
+                calc = round(data_cow[i][0] / data_cow2[i][0] * 100, 2)
+                result.append(calc)
+
+            row2.append(tuple(result.copy()))
+
+
+            table = 'cow'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'zatrati_na_molochnoe_stado':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'srednegodovoe_pogolovie':
+                    column_names.append(_column_names[i])
+
+            data_cow2 = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_milk)):
+                calc = round(data_milk[i][0] / data_cow2[i][0], 2)
+                result.append(calc)
+
+            row2.append(tuple(result.copy()))
+
+
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'polnaya_sebestoimost_realizovanogo_moloka':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'virychka_ot_realizacii_moloka':
+                    column_names.append(_column_names[i])
+
+            data_milk2 = self.get_values(column_names, table)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'realizovano_moloka':
+                    column_names.append(_column_names[i])
+
+            data_milk3 = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_milk)):
+                try:
+                    calc = round(
+                        (data_milk2[i][0] / data_milk3[i][0] * 1000) - (data_milk[i][0] / data_milk3[i][0] * 1000), 2)
+                    result.append(calc)
+                except ZeroDivisionError:
+                    result.append(0)
+                else:
+                    pass
+
+            row2.append(tuple(result.copy()))
+
+
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'realizovano_moloka':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'proizvedeno_moloka':
+                    column_names.append(_column_names[i])
+
+            data_milk2 = self.get_values(column_names, table)
+            result = []
+            for i in range(len(data_milk)):
+                calc = int(data_milk[i][0] / data_milk2[i][0] * 100)
+                result.append(calc)
+
+            row2.append(tuple(result.copy()))
+
+            row1 = list(row1)
+            for i in range(len(row1)):
+                row1[i] = list(row1[i])
+                for j in range(len(row2)):
+                    row1[i].append(row2[j][i])
+                row1[i] = tuple(row1[i])
+
+            self.row = row1.copy()
+            flag = True
+            for r in self.row:
+                if flag:
+                    self.page.insert('', tk.END, values=r, tags='table')
+                    flag = False
+                else:
+                    self.page.insert('', tk.END, values=r)
+                    flag = True
+        else:
+            flag = True
+            for r in self.row:
+                if flag:
+                    self.page.insert('', tk.END, values=r, tags='table')
+                    flag = False
+                else:
+                    self.page.insert('', tk.END, values=r)
+                    flag = True
+
+    def get_values(self, column_names, table):
+        self.db.c.execute(f'''SELECT {table}.{column_names[0]} FROM {table} ORDER BY god''')
+        return self.db.c.fetchall()
+
+    def sort_tree_column(self, column, reverse):
+        items = self.page.get_children('')
+        data = []
+
+        for child in items:
+            if self.page.set(child, column).isdigit():
+                data.append((int(self.page.set(child, column)), child))
+                continue
+            else:
+                if '.' in self.page.set(child, column):
+                    ind = self.page.set(child, column).index('.')
+                    if self.page.set(child, column)[ind + 1].isdigit() and self.page.set(child, column)[ind - 1].isdigit():
+                        data.append((float(self.page.set(child, column)), child))
+                        continue
+                    else:
+                        data.append((self.page.set(child, column), child))
+                        continue
+                else:
+                    data.append((self.page.set(child, column), child))
+                    continue
+
+        data.sort(reverse=reverse)
+
+        flag = True
+        for index, (_, child) in enumerate(data):
+            if flag:
+                self.page.move(child, '', index)
+                self.page.item(child, tags='table')
+                flag = False
+            else:
+                self.page.move(child, '', index)
+                self.page.item(child, tags=('table1',))
+                flag = True
+
+        self.page.heading(column, command=lambda c=column: self.sort_tree_column(c, not reverse))
 
     def make_table_interface(self):
         self.page = ctk.CTkFrame(self, fg_color='#ebebeb') #ebebeb
@@ -175,8 +445,7 @@ class Table(ctk.CTkToplevel):
             else:
                 if '.' in self.tree.set(child, column):
                     ind = self.tree.set(child, column).index('.')
-                    if self.tree.set(child, column)[ind + 1].isdigit() and self.tree.set(child, column)[
-                        ind - 1].isdigit():
+                    if self.tree.set(child, column)[ind + 1].isdigit() and self.tree.set(child, column)[ind - 1].isdigit():
                         data.append((float(self.tree.set(child, column)), child))
                         continue
                     else:
@@ -402,6 +671,6 @@ class DB:
 
 
 if __name__ == "__main__":
-    app = App()
     db = DB()
+    app = App()
     app.mainloop()
