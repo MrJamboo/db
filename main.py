@@ -7,6 +7,7 @@ from config import *
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
 
+OPENED_TOPLEVEL_WINDOW = {}
 
 class App(ctk.CTk):
     def __init__(self):
@@ -15,6 +16,7 @@ class App(ctk.CTk):
         self.geometry(f"{1100}x{580}")
         self.db = db
         self.row = None
+        self.toplevel_window = None
         self.init_main()
 
     def init_main(self):
@@ -37,9 +39,13 @@ class App(ctk.CTk):
     def show_interface(self, value):
         if value == 'Главная':
             self.page.grid_remove()
+            self.xsb.grid_remove()
+            self.ysb.grid_remove()
             self.make_main_interface()
         elif value == 'Таблицы':
             self.page.grid_remove()
+            self.xsb.grid_remove()
+            self.ysb.grid_remove()
             self.make_table_interface()
 
     def make_main_interface(self):
@@ -76,12 +82,12 @@ class App(ctk.CTk):
                               command=lambda c=column_names[i]: self.sort_tree_column(c, False))
             self.page.column(column_names[i], width=200, anchor=tk.CENTER)
 
-        ysb = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.page.yview)
-        xsb = ttk.Scrollbar(self, orient=tk.HORIZONTAL, command=self.page.xview)
-        self.page.configure(yscrollcommand=ysb.set, xscrollcommand=xsb.set)
+        self.ysb = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.page.yview)
+        self.xsb = ttk.Scrollbar(self, orient=tk.HORIZONTAL, command=self.page.xview)
+        self.page.configure(yscrollcommand=self.ysb.set, xscrollcommand=self.xsb.set)
         self.page.grid(row=1, column=0, rowspan=2, columnspan=5, sticky='new')
-        ysb.grid(row=1, column=5, sticky=tk.N + tk.S)
-        xsb.grid(row=2, column=0, columnspan=5, sticky=tk.W + tk.E)
+        self.ysb.grid(row=1, column=5, sticky=tk.N + tk.S)
+        self.xsb.grid(row=2, column=0, columnspan=5, sticky=tk.W + tk.E)
         self.grid_rowconfigure(1, weight=1)
         self.page.grid_rowconfigure(0, weight=1)
         self.page.grid_columnconfigure(0, weight=1)
@@ -317,42 +323,60 @@ class App(ctk.CTk):
 
     def make_table_interface(self):
         self.page = ctk.CTkFrame(self, fg_color='#ebebeb') #ebebeb
-        self.page.grid(row=1, column=0, rowspan=6, columnspan=5, pady=30, sticky='nsew')
+        self.page.grid(row=1, column=0, rowspan=11, columnspan=5, pady=30, sticky='nsew')
 
         self.window_1 = ctk.CTkFrame(self.page, width=300, height=300)
-        self.window_1.grid(row=0, column=0, rowspan=6, padx=30, pady=0, sticky='nsew')
+        self.window_1.grid(row=0, column=0, rowspan=6, padx=(30, 0), pady=0, sticky='nsew')
 
-        self.logo1 = ctk.CTkLabel(self.window_1, text='Исходные таблицы:', anchor=tk.CENTER,
+        self.logo1 = ctk.CTkLabel(self.window_1, text='Выберите таблицу', anchor=tk.CENTER,
                                  width=300, font=('Arial', 15))
         self.logo1.grid(row=0, column=0, padx=(0, 0), pady=(15, 8))
 
         self.optionmenu1 = ctk.CTkOptionMenu(self.window_1, dynamic_resizing=False,
-                                            values=VALUES_CB, width=180)
+                                            values=VALUES_CB + VALUES_CB_CALCULATE, width=180)
         self.optionmenu1.grid(row=1, column=0, padx=(15, 0), pady=0, sticky='w')
 
-        self.show_btn1 = ctk.CTkButton(self.window_1, text='Показать таблицу', anchor=tk.W, command=self.open_table1)
+        self.show_btn1 = ctk.CTkButton(self.window_1, text='Показать таблицу', anchor=tk.W, command=self.open_table)
         self.show_btn1.grid(row=2, column=0, padx=(15, 0), pady=(10, 0), sticky='w')
 
-        self.logo2 = ctk.CTkLabel(self.window_1, text='Расчетные таблицы:', anchor=tk.CENTER,
-                                  width=300, font=('Arial', 15))
-        self.logo2.grid(row=3, column=0, padx=(0, 0), pady=(15, 8))
-
-        self.optionmenu2 = ctk.CTkOptionMenu(self.window_1, dynamic_resizing=False,
-                                             values=VALUES_CB_CALCULATE, width=240)
-        self.optionmenu2.grid(row=4, column=0, padx=(15, 0), pady=(0, 0), sticky='w')
-
-        self.show_btn2 = ctk.CTkButton(self.window_1, text='Показать расчеты', anchor=tk.W, command=self.open_table2)
-        self.show_btn2.grid(row=5, column=0, padx=(15, 0), pady=(10, 0), sticky='w')
+        # self.radio_var = tk.IntVar(value=0)
+        # self.radio_btn1 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB[0], variable=self.radio_var, value=0)
+        # self.radio_btn1.grid(row=1, column=0, padx=(10, 0), pady=(0, 0), sticky='w')
+        # self.radio_btn2 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB[1], variable=self.radio_var, value=1)
+        # self.radio_btn2.grid(row=2, column=0, padx=(10, 0), pady=(10, 0), sticky='w')
+        # self.radio_btn3 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB[2], variable=self.radio_var, value=2)
+        # self.radio_btn3.grid(row=3, column=0, padx=(10, 0), pady=(10, 0), sticky='w')
+        # self.radio_btn4 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB[3], variable=self.radio_var, value=3)
+        # self.radio_btn4.grid(row=4, column=0, padx=(10, 0), pady=(10, 0), sticky='w')
+        # self.radio_btn5 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB[4], variable=self.radio_var, value=4)
+        # self.radio_btn5.grid(row=5, column=0, padx=(10, 0), pady=(10, 0), sticky='w')
+        # self.radio_btn6 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB[5], variable=self.radio_var, value=5)
+        # self.radio_btn6.grid(row=6, column=0, padx=(10, 0), pady=(10, 0), sticky='w')
+        # self.radio_btn7 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB_CALCULATE[0], variable=self.radio_var, value=6)
+        # self.radio_btn7.grid(row=7, column=0, padx=(10, 0), pady=(10, 0), sticky='w')
+        # self.radio_btn8 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB_CALCULATE[1], variable=self.radio_var, value=7)
+        # self.radio_btn8.grid(row=8, column=0, padx=(10, 0), pady=(10, 0), sticky='w')
+        # self.radio_btn9 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB_CALCULATE[2], variable=self.radio_var, value=8)
+        # self.radio_btn9.grid(row=9, column=0, padx=(10, 0), pady=(10, 0), sticky='w')
+        # self.radio_btn10 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB_CALCULATE[3], variable=self.radio_var, value=9)
+        # self.radio_btn10.grid(row=10, column=0, padx=(10, 0), pady=(10, 0), sticky='w')
+        # self.radio_btn11 = ctk.CTkRadioButton(self.window_1, text=VALUES_CB_CALCULATE[4], variable=self.radio_var, value=10)
+        # self.radio_btn11.grid(row=11, column=0, padx=(10, 0), pady=(10, 15), sticky='w')
 
         self.window_2 = ctk.CTkFrame(self.page, width=300, height=300)
-        self.window_2.grid(row=0, column=1, rowspan=6, padx=30, pady=0, sticky='nsew')
+        self.window_2.grid(row=0, column=1, rowspan=6, padx=10, pady=0, sticky='nsew')
 
+        # self.check_box1 = ctk.CTkCheckBox(self.window_2, width=300, command=self.checkbox, onvalue='on', offvalue='off')
+        # self.check_box1.grid(row=0, column=1, padx=(15, 0), pady=15, sticky='w')
 
-    def open_table1(self):
-        Table(self.optionmenu1.get())
-
-    def open_table2(self):
-        Table(self.optionmenu2.get())
+    def open_table(self):
+        value = self.optionmenu1.get()
+        if value not in OPENED_TOPLEVEL_WINDOW: # проверка, открыто ли окно
+            self.toplevel_window = Table(value)
+            OPENED_TOPLEVEL_WINDOW[value] = self.toplevel_window # заносим новое окно в словарь
+        else:
+            self.toplevel_window = OPENED_TOPLEVEL_WINDOW[value] # если окно существует, фокусируемся на него
+            self.toplevel_window.focus()
 
 
 class Table(ctk.CTkToplevel):
@@ -360,10 +384,15 @@ class Table(ctk.CTkToplevel):
         super().__init__()
         self.title(table)
         self.resizable(False, True)
-        self.after(40, self.focus)
+        self.after(100, self.focus)
         self.db = db
         self.table = table
+        self.protocol("WM_DELETE_WINDOW", self.on_closing) # при закрытии окна вызываем функцию
         self.create_table(self.table)
+
+    def on_closing(self): # удаляем окно из словаря с открытыми окнами
+        del OPENED_TOPLEVEL_WINDOW[self.table]
+        self.destroy()
 
     def create_table(self, table='Субъекты'):
         if table in VALUES_CB:
@@ -380,13 +409,13 @@ class Table(ctk.CTkToplevel):
         else:
             self.make_calculations(table)
 
-    def size(self, columns, rows):
+    def size(self, columns, rows): # в зависимости от размера таблицы задаем размер окна
         if rows < 36:
             self.geometry(f'{60 + (columns - 1) * 200}x{(rows) * 23 + 25}+400+100')
         else:
             self.geometry(f'{60 + (columns - 1) * 200}x{727}+400+100')
 
-    def make_tree(self, column_names):
+    def make_tree(self, column_names): # создание таблицы с заголовками
         self.tree = ttk.Treeview(self, columns=column_names,
                                  height=60, show='headings')
 
@@ -410,7 +439,7 @@ class Table(ctk.CTkToplevel):
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
 
-    def change_foreign_key(self, lst, table, count_columns):
+    def change_foreign_key(self, lst, table, count_columns): # замена внешних ключей
         if count_columns > 2:
             if CONSTANTS[table] in 'cowmilk':
                 name = TABLES[-1]
@@ -424,7 +453,7 @@ class Table(ctk.CTkToplevel):
                 lst[i][-1] = self.db.c.fetchall()[0][0]
         return lst
 
-    def show_table(self, values):
+    def show_table(self, values): # заполнение и вывод значений столбцов на экран
         flag = True
         for r in values:
             if flag:
