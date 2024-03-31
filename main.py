@@ -3,6 +3,8 @@ from tkinter import ttk
 import customtkinter as ctk
 import sqlite3
 from config import *
+from statistics import mean
+
 
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
@@ -12,7 +14,8 @@ class App(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title("База данных")
-        self.geometry(f"{1100}x{573}")
+        self.geometry(f"{1250}x{573}")
+        self.resizable(False, False)
         self.db = db
         self.row = None
         self.init_main()
@@ -41,6 +44,12 @@ class App(ctk.CTk):
         elif value == 'Таблицы':
             self.page.grid_remove()
             self.make_table_interface()
+        elif value == 'Отчеты':
+            self.page.grid_remove()
+            self.make_report_interface()
+        elif value == 'О программе':
+            self.page.grid_remove()
+            self.make_about_interface()
 
     def make_main_interface(self):
         column_names = []
@@ -59,7 +68,7 @@ class App(ctk.CTk):
                 column_names[idx] = column + str(column_idx)
                 column_idx += 1
         column_names.insert(0, 'god')
-        column_names.extend(VALUES_CB_CALCULATE)
+        column_names.extend(VALUES_CB_CALCULATE[:5])
 
         self.page = ctk.CTkFrame(self)
         self.page.grid(row=1, rowspan=2, columnspan=5, sticky='nsew')
@@ -93,10 +102,12 @@ class App(ctk.CTk):
 
         if self.row is None:
             self.db.c.execute(f'''
-    SELECT cow.god, subject.nazvanie, zona.nazvanie, raion.nazvanie, organization.nazvanie,
+    SELECT cow.god, subject.nazvanie, zona.nazvanie, raion.nazvanie, organization.nazvanie, 
+    organization.ploshad_selskoxozyastvennih_ugodiy,
     milk.proizvedeno_moloka, milk.proizvodstvennaya_sebestoimost_moloka, milk.realizovano_moloka,
     milk.polnaya_sebestoimost_realizovanogo_moloka, milk.virychka_ot_realizacii_moloka, 
-    milk.gosudarstvennaya_podderska_molochnoy_otrasli, cow.srednegodovoe_pogolovie, cow.zatrati_na_molochnoe_stado, cow.priplod 
+    milk.gosudarstvennaya_podderska_molochnoy_otrasli, cow.srednegodovoe_pogolovie, cow.zatrati_na_molochnoe_stado, 
+    cow.priplod 
     FROM subject 
     join zona on subject.id = zona.id_subject 
     join raion on zona.id = raion.id_zona
@@ -132,7 +143,6 @@ class App(ctk.CTk):
 
             row2.append(tuple(result.copy()))
 
-
             table = 'cow'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -159,7 +169,6 @@ class App(ctk.CTk):
 
             row2.append(tuple(result.copy()))
 
-
             table = 'cow'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -185,7 +194,6 @@ class App(ctk.CTk):
                 result.append(calc)
 
             row2.append(tuple(result.copy()))
-
 
             table = 'milk'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
@@ -227,7 +235,6 @@ class App(ctk.CTk):
                     pass
 
             row2.append(tuple(result.copy()))
-
 
             table = 'milk'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
@@ -362,8 +369,8 @@ class App(ctk.CTk):
                                       state=tk.DISABLED)
         self.edit_btn.grid(row=4, column=1, padx=(0, 15), pady=(30, 0), sticky='e')
 
-        self.delete_btn = ctk.CTkButton(self.window_1, text='Удалить', anchor=tk.W)
-        self.delete_btn.grid(row=5, column=0, padx=(15, 0), pady=(10, 0), sticky='w')
+        # self.delete_btn = ctk.CTkButton(self.window_1, text='Удалить', anchor=tk.W, command=self.open_delete_data)
+        # self.delete_btn.grid(row=5, column=0, padx=(15, 0), pady=(10, 0), sticky='w')
 
     def is_checkbox_selected(self):
         self.selected = self.checkbox.get()
@@ -453,7 +460,10 @@ class App(ctk.CTk):
             return None
 
     def make_tree(self, column_names): # создание таблицы с заголовками
-        self.close_btn.configure(state=tk.NORMAL)
+        if self.segments_btn.get() == 'Таблицы':
+            self.close_btn.configure(state=tk.NORMAL)
+            if self.tree is not None:
+                self.tree.grid_remove()
         self.tree = ttk.Treeview(self.page, columns=column_names,
                                  height=60, show='headings')
 
@@ -476,7 +486,8 @@ class App(ctk.CTk):
         self.tree.grid(row=0, column=3, padx=(10, 0), sticky='nsew')
         self.ysb.grid(row=0, column=4, sticky=tk.N + tk.S)
 
-        self.tree.bind('<<TreeviewSelect>>', self.on_treeview_select)
+        if self.segments_btn.get() == 'Таблицы':
+            self.tree.bind('<<TreeviewSelect>>', self.on_treeview_select)
 
     def on_treeview_select(self, event):
         self.item = self.tree.focus()
@@ -506,8 +517,9 @@ class App(ctk.CTk):
         return lst
 
     def make_calculations(self, column_name):
-        self.edit_btn.configure(state=tk.DISABLED)
-        self.table = column_name
+        if self.segments_btn.get() == 'Таблицы':
+            self.edit_btn.configure(state=tk.DISABLED)
+            self.table = column_name
         if column_name in VALUES_CB_CALCULATE[0]:
             table = 'milk'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
@@ -538,10 +550,12 @@ class App(ctk.CTk):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
+            if self.segments_btn.get() == 'Таблицы':
+                self.show_table(row)
+            else:
+                return row
 
-            self.show_table(row)
-
-        if column_name in VALUES_CB_CALCULATE[1]:
+        elif column_name in VALUES_CB_CALCULATE[1]:
             table = 'cow'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -570,10 +584,12 @@ class App(ctk.CTk):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
+            if self.segments_btn.get() == 'Таблицы':
+                self.show_table(row)
+            else:
+                return row
 
-            self.show_table(row)
-
-        if column_name in VALUES_CB_CALCULATE[2]:
+        elif column_name in VALUES_CB_CALCULATE[2]:
             table = 'cow'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -602,10 +618,12 @@ class App(ctk.CTk):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
+            if self.segments_btn.get() == 'Таблицы':
+                self.show_table(row)
+            else:
+                return row
 
-            self.show_table(row)
-
-        if column_name in VALUES_CB_CALCULATE[3]:
+        elif column_name in VALUES_CB_CALCULATE[3]:
             table = 'milk'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -648,10 +666,12 @@ class App(ctk.CTk):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
+            if self.segments_btn.get() == 'Таблицы':
+                self.show_table(row)
+            else:
+                return row
 
-            self.show_table(row)
-
-        if column_name in VALUES_CB_CALCULATE[4]:
+        elif column_name in VALUES_CB_CALCULATE[4]:
             table = 'milk'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -680,12 +700,126 @@ class App(ctk.CTk):
 
             self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
+            if self.segments_btn.get() == 'Таблицы':
+                self.show_table(row)
+            else:
+                return row
 
-            self.show_table(row)
+        elif column_name in VALUES_CB_CALCULATE[5]:
+            table = 'organization'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'idploshad_selskoxozyastvennih_ugodiynazvanie':
+                    column_names.append(_column_names[i])
+
+            data_org = self.get_values(column_names, table)
+
+            table = 'cow'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
+                    column_names.append(_column_names[i])
+
+            data_cow = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_cow)):
+                try:
+                    calc = round(data_cow[i][1] / data_org[i][2] * 100)
+                    result.append((data_cow[i][0], calc, data_org[i][1]))
+                except ZeroDivisionError:
+                    result.append((data_cow[i][0], 0, data_org[i][1]))
+                else:
+                    pass
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            if self.segments_btn.get() == 'Таблицы':
+                self.show_table(result)
+            else:
+                return result
+
+        elif column_name in VALUES_CB_CALCULATE[6]:
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godproizvodstvennaya_sebestoimost_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godproizvedeno_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk2 = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_milk)):
+                calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 2)
+                result.append((data_milk[i][0], calc, data_milk[i][2]))
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            row = self.change_foreign_key(result, table)
+            if self.segments_btn.get() == 'Таблицы':
+                self.show_table(row)
+            else:
+                return row
+
+        elif column_name in VALUES_CB_CALCULATE[7]:
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godpolnaya_sebestoimost_realizovanogo_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk2 = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_milk)):
+                try:
+                    calc = round((data_milk[i][1] - data_milk2[i][1]) / data_milk2[i][1] * 100, 1)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            row = self.change_foreign_key(result, table)
+            if self.segments_btn.get() == 'Таблицы':
+                self.show_table(row)
+            else:
+                return row
 
     def get_values(self, column_names, table):
         self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
-                          {table}.{column_names[2]} FROM {table} ORDER BY god''')
+                          {table}.{column_names[2]} FROM {table} ORDER BY {column_names[0]}''')
         return self.db.c.fetchall()
 
     def show_table(self, values): # заполнение и вывод значений столбцов на экран
@@ -698,7 +832,7 @@ class App(ctk.CTk):
                 self.tree.insert('', tk.END, values=r)
                 flag = True
 
-    def close_table(self):
+    def close_table(self): # для таблицы внутри главного окна
         self.close_btn.configure(state=tk.DISABLED)
         self.edit_btn.configure(state=tk.DISABLED)
         self.tree.grid_remove()
@@ -725,6 +859,9 @@ class App(ctk.CTk):
                     row = self.change_foreign_key(self.db.c.fetchall(), table)
                     self.show_table(row)
                 else:
+                    if self.tree is not None:
+                        self.tree.grid_remove()
+                        self.ysb.grid_remove()
                     self.make_calculations(table)
             else:
                 if table not in OPENED_TOPLEVEL_WINDOW: # проверка, открыто ли окно, если нет, то открываем
@@ -756,6 +893,144 @@ class App(ctk.CTk):
         else:
             self.toplevel_window = OPENED_TOPLEVEL_WINDOW['Редактировать']  # если окно существует, фокусируемся на него
             self.toplevel_window.focus()
+
+    # def open_delete_data(self):
+    #     if 'Удалить' not in OPENED_TOPLEVEL_WINDOW:  # проверка, открыто ли окно, если нет, то открываем
+    #         self.toplevel_window = DeleteData()
+    #         OPENED_TOPLEVEL_WINDOW['Удалить'] = self.toplevel_window  # заносим новое окно в словарь
+    #     else:
+    #         self.toplevel_window = OPENED_TOPLEVEL_WINDOW['Удалить']  # если окно существует, фокусируемся на него
+    #         self.toplevel_window.focus()
+
+    def make_report_interface(self):
+        self.page = ctk.CTkFrame(self, fg_color='#ebebeb')
+        self.page.grid(row=1, column=0, rowspan=6, columnspan=6, padx=30, pady=30, sticky='nsew')
+
+        self.window_1 = ctk.CTkFrame(self.page)
+        self.window_1.grid(row=0, column=0, rowspan=6, columnspan=2, sticky='nsew')
+        self.page.grid_rowconfigure(0, weight=1)
+
+        self.logo1 = ctk.CTkLabel(self.window_1, text='Выберите запрос', anchor=tk.CENTER,
+                                 width=320, font=('Arial', 15))
+        self.logo1.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(15, 8))
+
+        self.btn1 = ctk.CTkButton(self.window_1, text='Количество сельскохозяйственных организаций региона,\n'
+                                                  'имеющих среднегодовой удой выше среднего уровня', font=('Arial', 14),
+                                 command=self.execute_btn1)
+        self.btn1.grid(row=1, column=0, padx=15, ipadx=7, ipady=7)
+
+        self.btn2 = ctk.CTkButton(self.window_1, text='Количество сельскохозяйственных организаций региона,\n'
+                                                  'в которых поголовье молочного стада менее 3 гол. \n'
+                                                  'на 100 га сельскохозяйственных угодий', font=('Arial', 14),
+                                  command=self.execute_btn2)
+        self.btn2.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
+
+        self.btn3 = ctk.CTkButton(self.window_1, text='Значение производственной себестоимости 1 ц молока  \n'
+                                                  'при среднегодовых удоях в 5000 кг/ гол.', font=('Arial', 14),
+                                  command=self.execute_btn3)
+        self.btn3.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
+
+        self.btn4 = ctk.CTkButton(self.window_1, text='Значение среднегодового удоя в хозяйствах с поголовьем\n'
+                                                  'до 9 гол. на 100 га сельскохозяйственных угодий', font=('Arial', 14),
+                                  command=self.execute_btn4)
+        self.btn4.grid(row=4, column=0, padx=15, pady=(10, 0), ipadx=4, ipady=7)
+
+        self.btn5 = ctk.CTkButton(self.window_1, text='Доля прибыльных сельскохозяйственных организаций в  \n'
+                                                  'регионе, производящих молоко', font=('Arial', 14),
+                                  command=self.execute_btn5)
+        self.btn5.grid(row=5, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
+
+    def execute_btn1(self): # сделать условие на проверку года, выбор значений
+        data = self.make_calculations(VALUES_CB_CALCULATE[0])
+        numbers_from_data = [data[i][1] for i in range(len(data))]
+        avg = round(mean(numbers_from_data), 2)
+        for i in range(len(numbers_from_data) - 1, -1, -1):
+            if avg > numbers_from_data[i]:
+                del data[i]
+        self.show_table(data)
+
+        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
+        textbox.insert('0.0', f'Результаты:\n\nОбщее количество организаций: {len(numbers_from_data)}\nСреднее значение: {avg}\n'
+                              f'Итоговое количество организаций: {len(data)}')
+        textbox.configure(state=tk.DISABLED)
+
+    def execute_btn2(self):
+        data = self.make_calculations(VALUES_CB_CALCULATE[5]) # поголовье на 100 га
+        numbers_from_data = [data[i][1] for i in range(len(data))]
+        for i in range(len(numbers_from_data) - 1, -1, -1):
+            if numbers_from_data[i] > 2:
+                del data[i]
+        self.show_table(data)
+
+        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
+        textbox.insert('0.0',
+                       f'Результаты:\n\nОбщее количество организаций: {len(numbers_from_data)}\n'
+                       f'Поголовье молочного стада на 100 га: <3\n'
+                       f'Итоговое количество организаций: {len(data)}')
+        textbox.configure(state=tk.DISABLED)
+
+    def execute_btn3(self):
+        data2 = self.make_calculations(VALUES_CB_CALCULATE[0]) # удой
+        data1 = self.make_calculations(VALUES_CB_CALCULATE[6]) # произведено молока
+        for i in range(len(data2) - 1, -1, -1):
+            if data2[i][1] < 5000:
+                del data1[i]
+        self.show_table(data1)
+
+        numbers_from_data = [data1[i][1] for i in range(len(data1))]
+        avg = round(mean(numbers_from_data), 2)
+
+        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
+        textbox.insert('0.0',
+                       f'Результаты:\n\nОбщее количество организаций: {len(data2)}\nСреднегодовой удой: >5000\n'
+                       f'Среднее значение: {avg}\nИтоговое количество организаций: {len(data1)}')
+        textbox.configure(state=tk.DISABLED)
+
+    def execute_btn4(self):
+        data2 = self.make_calculations(VALUES_CB_CALCULATE[5])
+        data1 = self.make_calculations(VALUES_CB_CALCULATE[0])
+        for i in range(len(data1) - 1, -1, -1):
+            if data2[i][1] > 9:
+                del data1[i]
+        self.show_table(data1)
+
+        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
+        textbox.insert('0.0',
+                       f'Результаты:\n\nОбщее количество организаций: {len(data2)}\n'
+                       f'Поголовье молочного стада на 100 га: <=9\n'
+                       f'Итоговое количество организаций: {len(data1)}')
+        textbox.configure(state=tk.DISABLED)
+
+    def execute_btn5(self):
+        data2 = self.make_calculations(VALUES_CB_CALCULATE[3])
+        data1 = self.make_calculations(VALUES_CB_CALCULATE[7])
+        for i in range(len(data2) - 1, -1, -1):
+            if data2[i][1] <= 0.0:
+                del data1[i]
+        self.show_table(data1)
+
+        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
+        textbox.insert('0.0',
+                       f'Результаты:\n\nОбщее количество организаций: {len(data2)}\n'
+                       f'Количество неприбыльных \nорганизаций: {len(data2) - len(data1)}\n'
+                       f'Доля прибыльных организаций: {round(len(data1) / len(data2), 3) * 100}%\n'
+                       f'Итоговое количество организаций: {len(data1)}\n')
+        textbox.configure(state=tk.DISABLED)
+
+    def make_about_interface(self):
+        self.page = ctk.CTkFrame(self, fg_color='#ebebeb')
+        self.page.grid(row=1, column=0, columnspan=4)
+        self.page.rowconfigure(0, weight=1)
+        self.page.columnconfigure(0, weight=1)
+        textbox = ctk.CTkTextbox(self.page, width=700, height=490, font=('Arial', 15))
+        textbox.grid(row=0, column=0, sticky='nsew', padx=275)
+        textbox.insert(0.0, ABOUT_PROGRAMM)
+        textbox.configure(state=tk.DISABLED)
 
 
 class Table(ctk.CTkToplevel):
@@ -1093,9 +1368,121 @@ class Table(ctk.CTkToplevel):
 
             self.show_table(row)
 
+        elif column_name in VALUES_CB_CALCULATE[5]:
+            table = 'cow'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
+                    column_names.append(_column_names[i])
+
+            data_cow = self.get_values(column_names, table)
+
+            table = 'organization'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'idploshad_selskoxozyastvennih_ugodiynazvanie':
+                    column_names.append(_column_names[i])
+
+            data_org = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_cow)):
+                try:
+                    calc = round(data_cow[i][1] / data_org[i][2] * 100)
+                    result.append((data_cow[i][0], calc, data_org[i][1]))
+                except ZeroDivisionError:
+                    result.append((data_cow[i][0], 0, data_org[i][1]))
+                else:
+                    pass
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+
+            self.size(len(column_names), len(result))
+
+            self.show_table(result)
+
+        elif column_name in VALUES_CB_CALCULATE[6]:
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godproizvodstvennaya_sebestoimost_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godproizvedeno_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk2 = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_milk)):
+                calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 2)
+                result.append((data_milk[i][0], calc, data_milk[i][2]))
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            row = self.change_foreign_key(result, table)
+
+            self.size(len(column_names), len(row))
+
+            self.show_table(row)
+
+        elif column_name in VALUES_CB_CALCULATE[7]:
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godpolnaya_sebestoimost_realizovanogo_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk2 = self.get_values(column_names, table)
+
+            result = []
+            for i in range(len(data_milk)):
+                try:
+                    calc = round((data_milk[i][1] - data_milk2[i][1]) / data_milk2[i][1] * 100, 1)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            row = self.change_foreign_key(result, table)
+
+            self.size(len(column_names), len(row))
+
+            self.show_table(row)
+
     def get_values(self, column_names, table):
         self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
-                          {table}.{column_names[2]} FROM {table} ORDER BY god''')
+                              {table}.{column_names[2]} FROM {table} ORDER BY {column_names[0]}''')
         return self.db.c.fetchall()
 
 
@@ -1119,22 +1506,22 @@ class AddData(ctk.CTkToplevel):
         self.label = ctk.CTkLabel(self, text='Выберите таблицу', anchor=tk.CENTER, font=('Arial', 15))
         self.label.grid(row=0, column=0, columnspan=2, padx=(40, 0), pady=(15, 0), sticky='w')
 
-        self.optionmenu = ctk.CTkOptionMenu(self, width=170, values=VALUES_CB, command=self.make_entry_fields,
-                                            dynamic_resizing=False)
+        self.optionmenu = ctk.CTkOptionMenu(self, width=170, values=['Субъекты', 'Зоны', 'Районы', 'Организации',
+             'Данные по молоку и коровам'], command=self.make_entry_fields, dynamic_resizing=False)
         self.optionmenu.grid(row=1, column=0, columnspan=2, padx=(20, 0), pady=(5, 0), sticky='w')
 
         self.page = ctk.CTkFrame(self)
-        self.page.grid(row=2, column=0, rowspan=2, columnspan=9, padx=(0, 0), pady=(20, 0), sticky='nsew')
+        self.page.grid(row=2, column=0, rowspan=5, columnspan=9, padx=(0, 0), pady=(20, 0), sticky='nsew')
 
         self.make_entry_fields(self.optionmenu.get())
 
     def size(self):
         if self.optionmenu.get() in 'Субъекты':
             self.geometry('326x207')
-        elif self.optionmenu.get() in 'Данные по молоку':
-            self.geometry('1185x243')
-        elif self.optionmenu.get() in 'Данные по коровам':
-            self.geometry('780x227')
+        elif self.optionmenu.get() in 'Данные по молоку и коровам':
+            self.geometry('1185x328')
+        elif self.optionmenu.get() in 'Организации':
+            self.geometry('664x226')
         else:
             self.geometry('507x207')
 
@@ -1143,7 +1530,7 @@ class AddData(ctk.CTkToplevel):
         if not self.flag:
             self.page.grid_remove()
             self.page = ctk.CTkFrame(self)
-            self.page.grid(row=2, column=0, rowspan=2, columnspan=9, padx=(0, 0), pady=(20, 0), sticky='nsew')
+            self.page.grid(row=2, column=0, rowspan=4, columnspan=9, padx=(0, 0), pady=(20, 0), sticky='nsew')
             self.flag = True
 
         if table in 'Субъекты':
@@ -1208,11 +1595,18 @@ class AddData(ctk.CTkToplevel):
             self.label1 = ctk.CTkLabel(self.page, text='Наименование', anchor=tk.CENTER, font=('Arial', 14))
             self.label1.grid(row=0, column=0, padx=(20, 0), pady=(10, 0))
 
-            self.label2 = ctk.CTkLabel(self.page, text='Район', anchor=tk.CENTER, font=('Arial', 14))
+            self.label2 = ctk.CTkLabel(self.page, text='Площадь сельскохозяйственных угодий (га)', anchor=tk.CENTER,
+                                       font=('Arial', 14), wraplength=130)
             self.label2.grid(row=0, column=1, padx=(20, 0), pady=(10, 0))
+
+            self.label3 = ctk.CTkLabel(self.page, text='Район', anchor=tk.CENTER, font=('Arial', 14))
+            self.label3.grid(row=0, column=2, padx=(20, 0), pady=(10, 0))
 
             self.entry1 = ctk.CTkEntry(self.page)
             self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
+
+            self.entry2 = ctk.CTkEntry(self.page)
+            self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
 
             self.db.c.execute(f'''SELECT nazvanie FROM raion''')
             values = self.db.c.fetchall()
@@ -1220,16 +1614,16 @@ class AddData(ctk.CTkToplevel):
                 values[i] = str(*values[i])
 
             self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
-            self.combobox.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
+            self.combobox.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
 
             self.add_btn = ctk.CTkButton(self.page, text='Добавить', command=self.open_agree)
             self.add_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
             self.flag = False
 
-        elif table in 'Данные по коровам':
+        elif table in 'Данные по молоку и коровам':
             self.label1 = ctk.CTkLabel(self.page, text='Год', anchor=tk.S, font=('Arial', 14))
-            self.label1.grid(row=0, column=0, padx=(20, 0), pady=(10, 0))
+            self.label1.grid(row=1, column=0, padx=(20, 0), pady=(10, 0))
 
             self.label2 = ctk.CTkLabel(self.page, text='Среднегодовое поголовье', anchor=tk.CENTER,
                                        font=('Arial', 14), wraplength=140)
@@ -1243,12 +1637,8 @@ class AddData(ctk.CTkToplevel):
                                        font=('Arial', 14), wraplength=140)
             self.label4.grid(row=0, column=3, padx=(20, 0), pady=(10, 0))
 
-            self.label5 = ctk.CTkLabel(self.page, text='Организация', anchor=tk.S,
-                                       font=('Arial', 14), wraplength=140)
-            self.label5.grid(row=0, column=4, padx=(20, 0), pady=(10, 0))
-
             self.entry1 = ctk.CTkEntry(self.page, width=45)
-            self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(15, 0))
+            self.entry1.grid(row=2, column=0, padx=(20, 0), pady=(0, 20))
 
             self.entry2 = ctk.CTkEntry(self.page, width=100)
             self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(15, 0))
@@ -1259,72 +1649,51 @@ class AddData(ctk.CTkToplevel):
             self.entry4 = ctk.CTkEntry(self.page, width=100)
             self.entry4.grid(row=1, column=3, padx=(20, 0), pady=(15, 0))
 
-            self.db.c.execute(f'''SELECT nazvanie FROM organization''')
-            values = self.db.c.fetchall()
-            for i in range(len(values)):
-                values[i] = str(*values[i])
-
-            self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
-            self.combobox.grid(row=1, column=4, padx=(20, 0), pady=(15, 0))
-
-            self.add_btn = ctk.CTkButton(self.page, text='Добавить', command=self.open_agree)
-            self.add_btn.grid(row=2, column=8, padx=(20, 7), pady=(10, 7))
-
-            self.flag = False
-
-        elif table in 'Данные по молоку':
-            self.label1 = ctk.CTkLabel(self.page, text='Год', anchor=tk.S,
+            self.label7 = ctk.CTkLabel(self.page, text='Произведено молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label1.grid(row=0, column=0, padx=(20, 0), pady=(10, 0))
+            self.label7.grid(row=2, column=1, padx=(20, 0), pady=(10, 0))
 
-            self.label2 = ctk.CTkLabel(self.page, text='Произведено молока', anchor=tk.S,
+            self.label8 = ctk.CTkLabel(self.page, text='Производственная себестоимость молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label2.grid(row=0, column=1, padx=(20, 0), pady=(10, 0))
+            self.label8.grid(row=2, column=2, padx=(20, 0), pady=(10, 0))
 
-            self.label3 = ctk.CTkLabel(self.page, text='Производственная себестоимость молока', anchor=tk.S,
+            self.label9 = ctk.CTkLabel(self.page, text='Реализовано молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label3.grid(row=0, column=2, padx=(20, 0), pady=(10, 0))
+            self.label9.grid(row=2, column=3, padx=(20, 0), pady=(10, 0))
 
-            self.label4 = ctk.CTkLabel(self.page, text='Реализовано молока', anchor=tk.S,
+            self.label10 = ctk.CTkLabel(self.page, text='Полная себестоимость реализованного молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label4.grid(row=0, column=3, padx=(20, 0), pady=(10, 0))
+            self.label10.grid(row=2, column=4, padx=(20, 0), pady=(10, 0))
 
-            self.label5 = ctk.CTkLabel(self.page, text='Полная себестоимость реализованного молока', anchor=tk.S,
+            self.label11 = ctk.CTkLabel(self.page, text='Выручка от реализации молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label5.grid(row=0, column=4, padx=(20, 0), pady=(10, 0))
+            self.label11.grid(row=2, column=5, padx=(20, 0), pady=(10, 0))
 
-            self.label6 = ctk.CTkLabel(self.page, text='Выручка от реализации молока', anchor=tk.S,
+            self.label12 = ctk.CTkLabel(self.page, text='Государственная поддержка молочной отрасли', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label6.grid(row=0, column=5, padx=(20, 0), pady=(10, 0))
+            self.label12.grid(row=2, column=6, padx=(20, 0), pady=(10, 0))
 
-            self.label7 = ctk.CTkLabel(self.page, text='Государственная поддержка молочной отрасли', anchor=tk.S,
+            self.label13 = ctk.CTkLabel(self.page, text='Организация', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label7.grid(row=0, column=6, padx=(20, 0), pady=(10, 0))
-
-            self.label8 = ctk.CTkLabel(self.page, text='Организация', anchor=tk.S,
-                                       font=('Arial', 14), wraplength=130)
-            self.label8.grid(row=0, column=7, padx=(20, 0), pady=(10, 0))
-
-            self.entry1 = ctk.CTkEntry(self.page, width=45)
-            self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
-
-            self.entry2 = ctk.CTkEntry(self.page, width=100)
-            self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
-
-            self.entry3 = ctk.CTkEntry(self.page, width=100)
-            self.entry3.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
-
-            self.entry4 = ctk.CTkEntry(self.page, width=100)
-            self.entry4.grid(row=1, column=3, padx=(20, 0), pady=(0, 0))
-
-            self.entry5 = ctk.CTkEntry(self.page, width=100)
-            self.entry5.grid(row=1, column=4, padx=(20, 0), pady=(0, 0))
+            self.label13.grid(row=1, column=7, padx=(30, 0), pady=(10, 0))
 
             self.entry6 = ctk.CTkEntry(self.page, width=100)
-            self.entry6.grid(row=1, column=5, padx=(20, 0), pady=(0, 0))
+            self.entry6.grid(row=3, column=1, padx=(20, 0), pady=(0, 0))
 
             self.entry7 = ctk.CTkEntry(self.page, width=100)
-            self.entry7.grid(row=1, column=6, padx=(20, 0), pady=(0, 0))
+            self.entry7.grid(row=3, column=2, padx=(20, 0), pady=(0, 0))
+
+            self.entry8 = ctk.CTkEntry(self.page, width=100)
+            self.entry8.grid(row=3, column=3, padx=(20, 0), pady=(0, 0))
+
+            self.entry9 = ctk.CTkEntry(self.page, width=100)
+            self.entry9.grid(row=3, column=4, padx=(20, 0), pady=(0, 0))
+
+            self.entry10 = ctk.CTkEntry(self.page, width=100)
+            self.entry10.grid(row=3, column=5, padx=(20, 0), pady=(0, 0))
+
+            self.entry11 = ctk.CTkEntry(self.page, width=100)
+            self.entry11.grid(row=3, column=6, padx=(20, 0), pady=(0, 0))
 
             self.db.c.execute(f'''SELECT nazvanie FROM organization''')
             values = self.db.c.fetchall()
@@ -1332,10 +1701,10 @@ class AddData(ctk.CTkToplevel):
                 values[i] = str(*values[i])
 
             self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
-            self.combobox.grid(row=1, column=7, padx=(20, 0), pady=(0, 0))
+            self.combobox.grid(row=2, column=7, padx=(30, 0), pady=(0, 20))
 
             self.add_btn = ctk.CTkButton(self.page, text='Добавить', command=self.open_agree)
-            self.add_btn.grid(row=2, column=8, padx=(20, 7), pady=(10, 7))
+            self.add_btn.grid(row=4, column=8, padx=(10, 7), pady=(10, 7))
 
             self.flag = False
 
@@ -1360,22 +1729,21 @@ class AddData(ctk.CTkToplevel):
             self.db.c.execute(f'''SELECT id FROM raion WHERE nazvanie = '{self.combobox.get()}' ''')
             pk = self.db.c.fetchall()[0][0]
             self.db.c.execute(
-                f'''INSERT INTO organization(nazvanie, id_raion) VALUES ("{self.entry1.get()}", {pk})''')
+                f'''INSERT INTO organization(nazvanie, ploshad_selskoxozyastvennih_ugodiy, id_raion) VALUES 
+                ("{self.entry1.get()}", "{self.entry2.get()}", {pk})''')
             self.db.conn.commit()
-        elif self.optionmenu.get() in 'Данные по коровам':
+        elif self.optionmenu.get() in 'Данные по молоку и коровам':
             self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie = '{self.combobox.get()}' ''')
             pk = self.db.c.fetchall()[0][0]
             self.db.c.execute(
                 f'''INSERT INTO cow VALUES ({self.entry1.get()}, {self.entry2.get()}, {self.entry3.get()}, 
                                             {self.entry4.get()}, {pk})''')
             self.db.conn.commit()
-        elif self.optionmenu.get() in 'Данные по молоку':
-            self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie = '{self.combobox.get()}' ''')
-            pk = self.db.c.fetchall()[0][0]
+
             self.db.c.execute(
-                f'''INSERT INTO milk VALUES ({self.entry1.get()}, {self.entry2.get()}, {self.entry3.get()}, 
-                                            {self.entry4.get()}, {self.entry5.get()}, {self.entry6.get()}, 
-                                            {self.entry7.get()}, {pk})''')
+                f'''INSERT INTO milk VALUES ({self.entry1.get()}, {self.entry6.get()}, {self.entry7.get()}, 
+                                            {self.entry8.get()}, {self.entry9.get()}, {self.entry10.get()}, 
+                                            {self.entry11.get()}, {pk})''')
             self.db.conn.commit()
 
     def open_agree(self):
@@ -1384,6 +1752,7 @@ class AddData(ctk.CTkToplevel):
     def handle_agree_result(self, flag):
         if flag:
             self.insert_data()
+            self.destroy()
 
 
 class EditData(ctk.CTkToplevel):
@@ -1416,6 +1785,8 @@ class EditData(ctk.CTkToplevel):
             self.geometry('1185x145+200+200')
         elif self.table in 'Данные по коровам':
             self.geometry('780x129+200+200')
+        elif self.table in 'Организации':
+            self.geometry('664x129+200+200')
         else:
             self.geometry('507x109+200+200')
 
@@ -1443,7 +1814,7 @@ class EditData(ctk.CTkToplevel):
             self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
             self.entry1.insert(0, self.table_row_values[1])
 
-            self.db.c.execute(f'''SELECT nazvanie FROM subject''')
+            self.db.c.execute(f'''SELECT nazvanie FROM subject ORDER BY nazvanie''')
             values = self.db.c.fetchall()
             for i in range(len(values)):
                 values[i] = str(*values[i])
@@ -1466,7 +1837,7 @@ class EditData(ctk.CTkToplevel):
             self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
             self.entry1.insert(0, self.table_row_values[1])
 
-            self.db.c.execute(f'''SELECT nazvanie FROM zona''')
+            self.db.c.execute(f'''SELECT nazvanie FROM zona ORDER BY nazvanie''')
             values = self.db.c.fetchall()
             for i in range(len(values)):
                 values[i] = str(*values[i])
@@ -1482,20 +1853,28 @@ class EditData(ctk.CTkToplevel):
             self.label1 = ctk.CTkLabel(self.page, text='Наименование', anchor=tk.CENTER, font=('Arial', 14))
             self.label1.grid(row=0, column=0, padx=(20, 0), pady=(10, 0))
 
-            self.label2 = ctk.CTkLabel(self.page, text='Район', anchor=tk.CENTER, font=('Arial', 14))
+            self.label2 = ctk.CTkLabel(self.page, text='Площадь сельскохозяйственных угодий (га)', anchor=tk.CENTER,
+                                       font=('Arial', 14), wraplength=130)
             self.label2.grid(row=0, column=1, padx=(20, 0), pady=(10, 0))
+
+            self.label3 = ctk.CTkLabel(self.page, text='Район', anchor=tk.CENTER, font=('Arial', 14))
+            self.label3.grid(row=0, column=2, padx=(20, 0), pady=(10, 0))
 
             self.entry1 = ctk.CTkEntry(self.page)
             self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
             self.entry1.insert(0, self.table_row_values[1])
 
-            self.db.c.execute(f'''SELECT nazvanie FROM raion''')
+            self.entry2 = ctk.CTkEntry(self.page)
+            self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
+            self.entry2.insert(0, self.table_row_values[2])
+
+            self.db.c.execute(f'''SELECT nazvanie FROM raion ORDER BY nazvanie''')
             values = self.db.c.fetchall()
             for i in range(len(values)):
                 values[i] = str(*values[i])
 
             self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
-            self.combobox.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
+            self.combobox.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
             self.combobox.set(self.table_row_values[-1])
 
             self.edit_btn = ctk.CTkButton(self.page, text='Изменить', command=self.open_agree)
@@ -1537,7 +1916,7 @@ class EditData(ctk.CTkToplevel):
             self.entry4.grid(row=1, column=3, padx=(20, 0), pady=(15, 0))
             self.entry4.insert(0, self.table_row_values[3])
 
-            self.db.c.execute(f'''SELECT nazvanie FROM organization''')
+            self.db.c.execute(f'''SELECT nazvanie FROM organization ORDER BY nazvanie''')
             values = self.db.c.fetchall()
             for i in range(len(values)):
                 values[i] = str(*values[i])
@@ -1610,7 +1989,7 @@ class EditData(ctk.CTkToplevel):
             self.entry7.grid(row=1, column=6, padx=(20, 0), pady=(0, 0))
             self.entry7.insert(0, self.table_row_values[6])
 
-            self.db.c.execute(f'''SELECT nazvanie FROM organization''')
+            self.db.c.execute(f'''SELECT nazvanie FROM organization ORDER BY nazvanie''')
             values = self.db.c.fetchall()
             for i in range(len(values)):
                 values[i] = str(*values[i])
@@ -1639,14 +2018,15 @@ class EditData(ctk.CTkToplevel):
             fk = self.db.c.fetchall()[0][0]
             self.db.c.execute(
                 f'''UPDATE raion SET nazvanie='{self.entry1.get()}', id_zona={fk}
-                            WHERE id={self.table_row_values[0]}''')
+                WHERE id={self.table_row_values[0]}''')
             self.db.conn.commit()
         elif self.table in 'Организации':
             self.db.c.execute(f'''SELECT id FROM raion WHERE nazvanie='{self.combobox.get()}' ''')
             fk = self.db.c.fetchall()[0][0]
             self.db.c.execute(
-                f'''UPDATE organization SET nazvanie='{self.entry1.get()}', id_raion={fk}
-                            WHERE id={self.table_row_values[0]}''')
+                f'''UPDATE organization SET nazvanie='{self.entry1.get()}', 
+                ploshad_selskoxozyastvennih_ugodiy='{self.entry2.get()}', id_raion={fk}
+                WHERE id={self.table_row_values[0]}''')
             self.db.conn.commit()
         elif self.table in 'Данные по коровам':
             self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie='{self.table_row_values[-1]}' ''')
@@ -1681,6 +2061,23 @@ class EditData(ctk.CTkToplevel):
     def handle_agree_result(self, flag):
         if flag:
             self.update_data()
+            self.destroy()
+
+# class DeleteData(ctk.CTkToplevel):
+#     def __init__(self):
+#         super().__init__()
+#         self.title('Удалить данные')
+#         self.after(100, self.focus)
+#         self.protocol("WM_DELETE_WINDOW", self.on_closing)  # при закрытии окна вызываем функцию
+#         self.init_main()
+#
+#     def on_closing(self):  # удаляем окно из словаря с открытыми окнами
+#         del OPENED_TOPLEVEL_WINDOW['Удалить']
+#         self.destroy()
+#
+#     def init_main(self):
+#         self.page = ctk.CTkFrame(self)
+#         self.page.grid(row=0, column=0, rowspan=2, columnspan=9, padx=(0, 0), pady=(0, 0), sticky='nsew')
 
 
 class Agree(ctk.CTkToplevel):
