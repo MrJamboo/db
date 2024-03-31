@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
+from tkinter import simpledialog
 import customtkinter as ctk
 import sqlite3
 from config import *
@@ -915,51 +916,68 @@ class App(ctk.CTk):
         self.logo1.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(15, 8))
 
         self.btn1 = ctk.CTkButton(self.window_1, text='Количество сельскохозяйственных организаций региона,\n'
-                                                  'имеющих среднегодовой удой выше среднего уровня', font=('Arial', 14),
-                                 command=self.execute_btn1)
+                                                  'имеющих среднегодовой удой >/< среднего уровня', font=('Arial', 14),
+                                 command=self.open_input1)
         self.btn1.grid(row=1, column=0, padx=15, ipadx=7, ipady=7)
 
         self.btn2 = ctk.CTkButton(self.window_1, text='Количество сельскохозяйственных организаций региона,\n'
-                                                  'в которых поголовье молочного стада менее 3 гол. \n'
+                                                  'в которых поголовье молочного стада >/< n гол. \n'
                                                   'на 100 га сельскохозяйственных угодий', font=('Arial', 14),
-                                  command=self.execute_btn2)
+                                  command=self.open_input2)
         self.btn2.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
         self.btn3 = ctk.CTkButton(self.window_1, text='Значение производственной себестоимости 1 ц молока  \n'
-                                                  'при среднегодовых удоях в 5000 кг/ гол.', font=('Arial', 14),
-                                  command=self.execute_btn3)
+                                                  'при среднегодовых удоях >/< n кг/ гол.', font=('Arial', 14),
+                                  command=self.open_input3)
         self.btn3.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
         self.btn4 = ctk.CTkButton(self.window_1, text='Значение среднегодового удоя в хозяйствах с поголовьем\n'
-                                                  'до 9 гол. на 100 га сельскохозяйственных угодий', font=('Arial', 14),
-                                  command=self.execute_btn4)
+                                                  '>/< n гол. на 100 га сельскохозяйственных угодий', font=('Arial', 14),
+                                  command=self.open_input4)
         self.btn4.grid(row=4, column=0, padx=15, pady=(10, 0), ipadx=4, ipady=7)
 
-        self.btn5 = ctk.CTkButton(self.window_1, text='Доля прибыльных сельскохозяйственных организаций в  \n'
-                                                  'регионе, производящих молоко', font=('Arial', 14),
-                                  command=self.execute_btn5)
-        self.btn5.grid(row=5, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
+        self.btn5 = ctk.CTkButton(self.window_1, text='Доля прибыльных/убыточных сельскохозяйственных\n'
+                                                  'организаций в регионе, производящих молоко', font=('Arial', 14),
+                                  command=self.open_input5)
+        self.btn5.grid(row=5, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7, sticky='ew')
 
-    def execute_btn1(self): # сделать условие на проверку года, выбор значений
+    def open_input1(self):
+        InputValue().init_entry1()
+
+    def open_input2(self):
+        InputValue().init_entry2()
+
+    def open_input3(self):
+        InputValue().init_entry3()
+
+    def open_input4(self):
+        InputValue().init_entry4()
+
+    def open_input5(self):
+        InputValue().init_entry5()
+
+    def execute_btn1(self, condition, symbol): # сделать условие на проверку года, выбор значений
         data = self.make_calculations(VALUES_CB_CALCULATE[0])
         numbers_from_data = [data[i][1] for i in range(len(data))]
         avg = round(mean(numbers_from_data), 2)
         for i in range(len(numbers_from_data) - 1, -1, -1):
-            if avg > numbers_from_data[i]:
+            if condition(avg, numbers_from_data[i]):
                 del data[i]
         self.show_table(data)
 
         textbox = ctk.CTkTextbox(self.page, width=270)
         textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
-        textbox.insert('0.0', f'Результаты:\n\nОбщее количество организаций: {len(numbers_from_data)}\nСреднее значение: {avg}\n'
+        textbox.insert('0.0', f'Результаты:\n\nОбщее количество организаций: {len(numbers_from_data)}\n'
+                              f'Среднее значение: {avg}\n'
+                              f'Условие: {symbol} среднего значения\n'
                               f'Итоговое количество организаций: {len(data)}')
         textbox.configure(state=tk.DISABLED)
 
-    def execute_btn2(self):
+    def execute_btn2(self, condition, condition_number, symbol):
         data = self.make_calculations(VALUES_CB_CALCULATE[5]) # поголовье на 100 га
         numbers_from_data = [data[i][1] for i in range(len(data))]
         for i in range(len(numbers_from_data) - 1, -1, -1):
-            if numbers_from_data[i] > 2:
+            if not(condition(numbers_from_data[i], condition_number)):
                 del data[i]
         self.show_table(data)
 
@@ -967,15 +985,15 @@ class App(ctk.CTk):
         textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
         textbox.insert('0.0',
                        f'Результаты:\n\nОбщее количество организаций: {len(numbers_from_data)}\n'
-                       f'Поголовье молочного стада на 100 га: <3\n'
+                       f'Поголовье молочного стада\nна 100 га: {symbol} {condition_number}\n'
                        f'Итоговое количество организаций: {len(data)}')
         textbox.configure(state=tk.DISABLED)
 
-    def execute_btn3(self):
+    def execute_btn3(self, condition, condition_number, symbol):
         data2 = self.make_calculations(VALUES_CB_CALCULATE[0]) # удой
         data1 = self.make_calculations(VALUES_CB_CALCULATE[6]) # произведено молока
         for i in range(len(data2) - 1, -1, -1):
-            if data2[i][1] < 5000:
+            if not(condition(data2[i][1], condition_number)):
                 del data1[i]
         self.show_table(data1)
 
@@ -985,31 +1003,17 @@ class App(ctk.CTk):
         textbox = ctk.CTkTextbox(self.page, width=270)
         textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
         textbox.insert('0.0',
-                       f'Результаты:\n\nОбщее количество организаций: {len(data2)}\nСреднегодовой удой: >5000\n'
-                       f'Среднее значение: {avg}\nИтоговое количество организаций: {len(data1)}')
-        textbox.configure(state=tk.DISABLED)
-
-    def execute_btn4(self):
-        data2 = self.make_calculations(VALUES_CB_CALCULATE[5])
-        data1 = self.make_calculations(VALUES_CB_CALCULATE[0])
-        for i in range(len(data1) - 1, -1, -1):
-            if data2[i][1] > 9:
-                del data1[i]
-        self.show_table(data1)
-
-        textbox = ctk.CTkTextbox(self.page, width=270)
-        textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
-        textbox.insert('0.0',
                        f'Результаты:\n\nОбщее количество организаций: {len(data2)}\n'
-                       f'Поголовье молочного стада на 100 га: <=9\n'
+                       f'Среднегодовой удой: {symbol} {condition_number}\n'
+                       f'Среднее значение производственной\nсебестоимости: {avg}\n'
                        f'Итоговое количество организаций: {len(data1)}')
         textbox.configure(state=tk.DISABLED)
 
-    def execute_btn5(self):
-        data2 = self.make_calculations(VALUES_CB_CALCULATE[3])
-        data1 = self.make_calculations(VALUES_CB_CALCULATE[7])
-        for i in range(len(data2) - 1, -1, -1):
-            if data2[i][1] <= 0.0:
+    def execute_btn4(self, condition, condition_number, symbol):
+        data2 = self.make_calculations(VALUES_CB_CALCULATE[5])
+        data1 = self.make_calculations(VALUES_CB_CALCULATE[0])
+        for i in range(len(data1) - 1, -1, -1):
+            if not(condition(data2[i][1], condition_number)):
                 del data1[i]
         self.show_table(data1)
 
@@ -1017,10 +1021,28 @@ class App(ctk.CTk):
         textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
         textbox.insert('0.0',
                        f'Результаты:\n\nОбщее количество организаций: {len(data2)}\n'
-                       f'Количество неприбыльных \nорганизаций: {len(data2) - len(data1)}\n'
-                       f'Доля прибыльных организаций: {round(len(data1) / len(data2), 3) * 100}%\n'
+                       f'Поголовье молочного стада на 100 га: {symbol} {condition_number}\n'
+                       f'Итоговое количество организаций: {len(data1)}')
+        textbox.configure(state=tk.DISABLED)
+
+    def execute_btn5(self, condition, symbol):
+        data2 = self.make_calculations(VALUES_CB_CALCULATE[3])
+        data1 = self.make_calculations(VALUES_CB_CALCULATE[7])
+        for i in range(len(data2) - 1, -1, -1):
+            if not(condition(data2[i][1], 0.0)):
+                del data1[i]
+        self.show_table(data1)
+
+        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
+        textbox.insert('0.0',
+                       f'Результаты:\n\nОбщее количество организаций: {len(data2)}\n'
+                       f'Количество рентабельных \nорганизаций: {len(data2) - len(data1)}\n'
+                       f'Количество нерентабельных \nорганизаций: {len(data2) - (len(data2) - len(data1))}\n'
+                       f'Доля {symbol}\nорганизаций: {round(len(data1) / len(data2), 3) * 100}%\n'
                        f'Итоговое количество организаций: {len(data1)}\n')
         textbox.configure(state=tk.DISABLED)
+
 
     def make_about_interface(self):
         self.page = ctk.CTkFrame(self, fg_color='#ebebeb')
@@ -2078,6 +2100,137 @@ class EditData(ctk.CTkToplevel):
 #     def init_main(self):
 #         self.page = ctk.CTkFrame(self)
 #         self.page.grid(row=0, column=0, rowspan=2, columnspan=9, padx=(0, 0), pady=(0, 0), sticky='nsew')
+
+
+class InputValue(ctk.CTkToplevel):
+    def __init__(self):
+        super().__init__()
+        self.attributes("-topmost", True)
+        self.resizable(False, False)
+        self.title('')
+        self.app = app
+
+    def init_entry1(self):
+        self.geometry('200x170+200+100')
+        self.logo = ctk.CTkLabel(self, text='Среднегодовой удой', font=('Arial', 14), wraplength=110)
+        self.logo.grid(row=0, column=0, padx=50, pady=(15, 5))
+        self.combobox = ctk.CTkComboBox(self, width=50, values=['>', '>=', '<', '<='], state='readonly')
+        self.combobox.grid(row=1, column=0, padx=(0, 0), pady=(10, 0))
+        self.combobox.set('>')
+        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value1)
+        self.btn_ok.grid(row=2, column=0, pady=(10, 0))
+        self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
+        self.btn_cancel.grid(row=3, column=0, pady=(5, 0))
+
+    def send_value1(self):
+        if self.app.segments_btn.get() not in 'Отчеты':
+            return
+        elif self.combobox.get() in '>':
+            self.app.execute_btn1(lambda x, y: x > y, '>')
+        elif self.combobox.get() in '>=':
+            self.app.execute_btn1(lambda x, y: x >= y, '>=')
+        elif self.combobox.get() in '<':
+            self.app.execute_btn1(lambda x, y: x < y, '<')
+        elif self.combobox.get() in '<=':
+            self.app.execute_btn1(lambda x, y: x <= y, '<=')
+
+    def init_entry2(self):
+        self.geometry('200x170+200+100')
+        self.logo = ctk.CTkLabel(self, text='Поголовье молочного стада', font=('Arial', 14), wraplength=150)
+        self.logo.grid(row=0, column=0, columnspan=2, padx=25, pady=(15, 5))
+        self.combobox = ctk.CTkComboBox(self, width=50, values=['>', '>=', '<', '<='], state='readonly')
+        self.combobox.grid(row=1, column=0, padx=(0, 10), pady=(10, 0), sticky='e')
+        self.combobox.set('>')
+        self.entry = ctk.CTkEntry(self, width=50)
+        self.entry.grid(row=1, column=1, padx=(10, 0), pady=(10, 0), sticky='w')
+        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value2)
+        self.btn_ok.grid(row=2, column=0, columnspan=2, pady=(10, 0))
+        self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
+        self.btn_cancel.grid(row=3, column=0, columnspan=2, pady=(5, 0))
+
+    def send_value2(self):
+        if self.app.segments_btn.get() not in 'Отчеты':
+            return
+        elif self.combobox.get() in '>':
+            self.app.execute_btn2(lambda x, y: x > y, int(self.entry.get()), '>')
+        elif self.combobox.get() in '>=':
+            self.app.execute_btn2(lambda x, y: x >= y, int(self.entry.get()), '>=')
+        elif self.combobox.get() in '<':
+            self.app.execute_btn2(lambda x, y: x < y, int(self.entry.get()), '<')
+        elif self.combobox.get() in '<=':
+            self.app.execute_btn2(lambda x, y: x <= y, int(self.entry.get()), '<=')
+
+    def init_entry3(self):
+        self.geometry('200x170+200+100')
+        self.logo = ctk.CTkLabel(self, text='Среднегодовой удой', font=('Arial', 14), wraplength=150)
+        self.logo.grid(row=0, column=0, columnspan=2, padx=30, pady=(15, 5))
+        self.combobox = ctk.CTkComboBox(self, width=50, values=['>', '>=', '<', '<='], state='readonly')
+        self.combobox.grid(row=1, column=0, padx=(0, 10), pady=(10, 0), sticky='e')
+        self.combobox.set('>')
+        self.entry = ctk.CTkEntry(self, width=50)
+        self.entry.grid(row=1, column=1, padx=(10, 0), pady=(10, 0), sticky='w')
+        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value3)
+        self.btn_ok.grid(row=2, column=0, columnspan=2, pady=(10, 0))
+        self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
+        self.btn_cancel.grid(row=3, column=0, columnspan=2, pady=(5, 0))
+
+    def send_value3(self):
+        if self.app.segments_btn.get() not in 'Отчеты':
+            return
+        elif self.combobox.get() in '>':
+            self.app.execute_btn3(lambda x, y: x > y, int(self.entry.get()), '>')
+        elif self.combobox.get() in '>=':
+            self.app.execute_btn3(lambda x, y: x >= y, int(self.entry.get()), '>=')
+        elif self.combobox.get() in '<':
+            self.app.execute_btn3(lambda x, y: x < y, int(self.entry.get()), '<')
+        elif self.combobox.get() in '<=':
+            self.app.execute_btn3(lambda x, y: x <= y, int(self.entry.get()), '<=')
+
+    def init_entry4(self):
+        self.geometry('200x170+200+100')
+        self.logo = ctk.CTkLabel(self, text='Поголовье молочного стада', font=('Arial', 14), wraplength=150)
+        self.logo.grid(row=0, column=0, columnspan=2, padx=30, pady=(15, 5))
+        self.combobox = ctk.CTkComboBox(self, width=50, values=['>', '>=', '<', '<='], state='readonly')
+        self.combobox.grid(row=1, column=0, padx=(0, 10), pady=(10, 0), sticky='e')
+        self.combobox.set('>')
+        self.entry = ctk.CTkEntry(self, width=50)
+        self.entry.grid(row=1, column=1, padx=(10, 0), pady=(10, 0), sticky='w')
+        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value4)
+        self.btn_ok.grid(row=2, column=0, columnspan=2, pady=(10, 0))
+        self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
+        self.btn_cancel.grid(row=3, column=0, columnspan=2, pady=(5, 0))
+
+    def send_value4(self):
+        if self.app.segments_btn.get() not in 'Отчеты':
+            return
+        elif self.combobox.get() in '>':
+            self.app.execute_btn4(lambda x, y: x > y, int(self.entry.get()), '>')
+        elif self.combobox.get() in '>=':
+            self.app.execute_btn4(lambda x, y: x >= y, int(self.entry.get()), '>=')
+        elif self.combobox.get() in '<':
+            self.app.execute_btn4(lambda x, y: x < y, int(self.entry.get()), '<')
+        elif self.combobox.get() in '<=':
+            self.app.execute_btn4(lambda x, y: x <= y, int(self.entry.get()), '<=')
+
+    def init_entry5(self):
+        self.geometry('200x170+200+100')
+        self.logo = ctk.CTkLabel(self, text='Сельскохозяйственные организации', font=('Arial', 14), wraplength=155)
+        self.logo.grid(row=0, column=0, columnspan=2, padx=25, pady=(15, 5))
+        self.combobox = ctk.CTkComboBox(self, width=150, values=['Рентабельные', 'Нерентабельные'], state='readonly')
+        self.combobox.grid(row=1, column=0, padx=0, pady=(10, 0), sticky='e')
+        self.combobox.set('Рентабельные')
+        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value5)
+        self.btn_ok.grid(row=2, column=0, columnspan=2, pady=(10, 0))
+        self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
+        self.btn_cancel.grid(row=3, column=0, columnspan=2, pady=(5, 0))
+
+    def send_value5(self):
+        if self.app.segments_btn.get() not in 'Отчеты':
+            return
+        elif self.combobox.get() in 'Рентабельные':
+            self.app.execute_btn5(lambda x, y: x >= y, 'рентабельных')
+        elif self.combobox.get() in 'Нерентабельные':
+            self.app.execute_btn5(lambda x, y: x < y, 'нерентабельных')
 
 
 class Agree(ctk.CTkToplevel):
