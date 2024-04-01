@@ -1,6 +1,8 @@
 import tkinter as tk
 from tkinter import ttk
-from tkinter import simpledialog
+from tkinter import filedialog
+from openpyxl import Workbook, load_workbook
+import os
 import customtkinter as ctk
 import sqlite3
 from config import *
@@ -820,7 +822,7 @@ class App(ctk.CTk):
 
     def get_values(self, column_names, table):
         self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
-                          {table}.{column_names[2]} FROM {table} ORDER BY {column_names[0]}''')
+                          {table}.{column_names[2]} FROM {table} ORDER BY {column_names[2]}''')
         return self.db.c.fetchall()
 
     def show_table(self, values): # заполнение и вывод значений столбцов на экран
@@ -916,82 +918,88 @@ class App(ctk.CTk):
         self.logo1.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(15, 8))
 
         self.btn1 = ctk.CTkButton(self.window_1, text='Количество сельскохозяйственных организаций региона,\n'
-                                                  'имеющих среднегодовой удой >/< среднего уровня', font=('Arial', 14),
-                                 command=self.open_input1)
+                                                  'имеющих среднегодовой удой >/< n уровня', font=('Arial', 14),
+                                 command=lambda: InputValue().init_entry1())
         self.btn1.grid(row=1, column=0, padx=15, ipadx=7, ipady=7)
 
         self.btn2 = ctk.CTkButton(self.window_1, text='Количество сельскохозяйственных организаций региона,\n'
                                                   'в которых поголовье молочного стада >/< n гол. \n'
                                                   'на 100 га сельскохозяйственных угодий', font=('Arial', 14),
-                                  command=self.open_input2)
+                                  command=lambda: InputValue().init_entry2())
         self.btn2.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
         self.btn3 = ctk.CTkButton(self.window_1, text='Значение производственной себестоимости 1 ц молока  \n'
                                                   'при среднегодовых удоях >/< n кг/ гол.', font=('Arial', 14),
-                                  command=self.open_input3)
+                                  command=lambda: InputValue().init_entry3())
         self.btn3.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
         self.btn4 = ctk.CTkButton(self.window_1, text='Значение среднегодового удоя в хозяйствах с поголовьем\n'
                                                   '>/< n гол. на 100 га сельскохозяйственных угодий', font=('Arial', 14),
-                                  command=self.open_input4)
+                                  command=lambda: InputValue().init_entry4())
         self.btn4.grid(row=4, column=0, padx=15, pady=(10, 0), ipadx=4, ipady=7)
 
         self.btn5 = ctk.CTkButton(self.window_1, text='Доля прибыльных/убыточных сельскохозяйственных\n'
                                                   'организаций в регионе, производящих молоко', font=('Arial', 14),
-                                  command=self.open_input5)
+                                  command=lambda: InputValue().init_entry5())
         self.btn5.grid(row=5, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7, sticky='ew')
 
-    def open_input1(self):
-        InputValue().init_entry1()
-
-    def open_input2(self):
-        InputValue().init_entry2()
-
-    def open_input3(self):
-        InputValue().init_entry3()
-
-    def open_input4(self):
-        InputValue().init_entry4()
-
-    def open_input5(self):
-        InputValue().init_entry5()
-
-    def execute_btn1(self, condition, symbol): # сделать условие на проверку года, выбор значений
+    def execute_btn1(self, condition, symbol, avg, year): # сделать условие на проверку года, выбор значений
         data = self.make_calculations(VALUES_CB_CALCULATE[0])
+        for i in range(len(data) - 1, -1, -1):
+            if data[i][0] == year:
+                continue
+            del data[i]
         numbers_from_data = [data[i][1] for i in range(len(data))]
-        avg = round(mean(numbers_from_data), 2)
+        if avg == 'Среднее значение':
+            avg = round(mean(numbers_from_data), 2)
+        else:
+            avg = float(avg)
         for i in range(len(numbers_from_data) - 1, -1, -1):
-            if condition(avg, numbers_from_data[i]):
+            if not(condition(numbers_from_data[i], avg)):
                 del data[i]
         self.show_table(data)
 
-        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
         textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
         textbox.insert('0.0', f'Результаты:\n\nОбщее количество организаций: {len(numbers_from_data)}\n'
-                              f'Среднее значение: {avg}\n'
-                              f'Условие: {symbol} среднего значения\n'
+                              f'Условие: {symbol}{avg}\n'
                               f'Итоговое количество организаций: {len(data)}')
+        print_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
+                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n')))
+        print_btn.grid(row=0, column=0, sticky='es')
         textbox.configure(state=tk.DISABLED)
 
-    def execute_btn2(self, condition, condition_number, symbol):
+    def execute_btn2(self, condition, symbol, condition_number, year):
         data = self.make_calculations(VALUES_CB_CALCULATE[5]) # поголовье на 100 га
+        for i in range(len(data) - 1, -1, -1):
+            if data[i][0] == year:
+                continue
+            del data[i]
         numbers_from_data = [data[i][1] for i in range(len(data))]
         for i in range(len(numbers_from_data) - 1, -1, -1):
             if not(condition(numbers_from_data[i], condition_number)):
                 del data[i]
         self.show_table(data)
 
-        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
         textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
         textbox.insert('0.0',
                        f'Результаты:\n\nОбщее количество организаций: {len(numbers_from_data)}\n'
-                       f'Поголовье молочного стада\nна 100 га: {symbol} {condition_number}\n'
+                       f'Поголовье молочного стада на 100 га: {symbol} {condition_number}\n'
                        f'Итоговое количество организаций: {len(data)}')
+        print_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
+                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n')))
+        print_btn.grid(row=0, column=0, sticky='es')
         textbox.configure(state=tk.DISABLED)
 
-    def execute_btn3(self, condition, condition_number, symbol):
+    def execute_btn3(self, condition, symbol, condition_number, year):
         data2 = self.make_calculations(VALUES_CB_CALCULATE[0]) # удой
         data1 = self.make_calculations(VALUES_CB_CALCULATE[6]) # произведено молока
+        for i in range(len(data2) - 1, -1, -1):
+            if data2[i][0] == year:
+                continue
+            del data2[i]
+            del data1[i]
         for i in range(len(data2) - 1, -1, -1):
             if not(condition(data2[i][1], condition_number)):
                 del data1[i]
@@ -1000,49 +1008,95 @@ class App(ctk.CTk):
         numbers_from_data = [data1[i][1] for i in range(len(data1))]
         avg = round(mean(numbers_from_data), 2)
 
-        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
         textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
         textbox.insert('0.0',
                        f'Результаты:\n\nОбщее количество организаций: {len(data2)}\n'
                        f'Среднегодовой удой: {symbol} {condition_number}\n'
-                       f'Среднее значение производственной\nсебестоимости: {avg}\n'
+                       f'Среднее значение производственной себестоимости: {avg}\n'
                        f'Итоговое количество организаций: {len(data1)}')
+        print_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
+                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n')))
+        print_btn.grid(row=0, column=0, sticky='es')
         textbox.configure(state=tk.DISABLED)
 
-    def execute_btn4(self, condition, condition_number, symbol):
+    def execute_btn4(self, condition, symbol, condition_number, year):
         data2 = self.make_calculations(VALUES_CB_CALCULATE[5])
         data1 = self.make_calculations(VALUES_CB_CALCULATE[0])
+        for i in range(len(data2) - 1, -1, -1):
+            if data2[i][0] == year:
+                continue
+            del data2[i]
+            del data1[i]
         for i in range(len(data1) - 1, -1, -1):
             if not(condition(data2[i][1], condition_number)):
                 del data1[i]
         self.show_table(data1)
 
-        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
         textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
         textbox.insert('0.0',
                        f'Результаты:\n\nОбщее количество организаций: {len(data2)}\n'
                        f'Поголовье молочного стада на 100 га: {symbol} {condition_number}\n'
                        f'Итоговое количество организаций: {len(data1)}')
+        print_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
+                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n')))
+        print_btn.grid(row=0, column=0, sticky='es')
         textbox.configure(state=tk.DISABLED)
 
-    def execute_btn5(self, condition, symbol):
+    def execute_btn5(self, condition, symbol, year):
         data2 = self.make_calculations(VALUES_CB_CALCULATE[3])
         data1 = self.make_calculations(VALUES_CB_CALCULATE[7])
+        for i in range(len(data2) - 1, -1, -1):
+            if data2[i][0] == year:
+                continue
+            del data2[i]
+            del data1[i]
         for i in range(len(data2) - 1, -1, -1):
             if not(condition(data2[i][1], 0.0)):
                 del data1[i]
         self.show_table(data1)
 
-        textbox = ctk.CTkTextbox(self.page, width=270)
+        textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
         textbox.grid(row=0, column=5, padx=(10, 0), pady=(0, 0), sticky='nsew')
         textbox.insert('0.0',
                        f'Результаты:\n\nОбщее количество организаций: {len(data2)}\n'
-                       f'Количество рентабельных \nорганизаций: {len(data2) - len(data1)}\n'
-                       f'Количество нерентабельных \nорганизаций: {len(data2) - (len(data2) - len(data1))}\n'
-                       f'Доля {symbol}\nорганизаций: {round(len(data1) / len(data2), 3) * 100}%\n'
-                       f'Итоговое количество организаций: {len(data1)}\n')
+                       f'Количество рентабельных организаций: {len(data2) - len(data1)}\n'
+                       f'Количество нерентабельных организаций: {len(data2) - (len(data2) - len(data1))}\n'
+                       f'Доля {symbol} организаций: {round(len(data1) / len(data2), 3) * 100}%\n'
+                       f'Итоговое количество организаций: {len(data1)}')
+        print_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
+                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n')))
+        print_btn.grid(row=0, column=0, sticky='es')
         textbox.configure(state=tk.DISABLED)
+    
+    def export_to_excel(self, text):
+        file_path = filedialog.asksaveasfilename(defaultextension=".xlsx",
+                                                 filetypes=[("Книга Excel", "*.xlsx"), ("All files", "*.*")],
+                                                 initialfile='Отчет по базе данных')
+        if file_path:
+            if os.path.exists(file_path):
+                wb = load_workbook(filename=file_path, read_only=False)
+                new_sheet = wb.create_sheet(f'Отчет{len(wb.sheetnames) + 1}' if 'Отчет' in wb.sheetnames else 'Отчет')
+                ws = new_sheet
+            else:
+                wb = Workbook()
+                ws = wb.active
+                ws.title = 'Отчет'
 
+            for items in text:
+                ws.append(items.split('///'))
+
+            columns = [CONSTANTS[i] for i in self.tree['columns']]
+            ws.append(columns)
+
+            for item in self.tree.get_children():
+                values = self.tree.item(item)['values']
+                ws.append(values)
+
+            ws.column_dimensions['B'].width = 40
+            ws.column_dimensions['C'].width = 40
+            wb.save(file_path)
 
     def make_about_interface(self):
         self.page = ctk.CTkFrame(self, fg_color='#ebebeb')
@@ -2105,132 +2159,205 @@ class EditData(ctk.CTkToplevel):
 class InputValue(ctk.CTkToplevel):
     def __init__(self):
         super().__init__()
-        self.attributes("-topmost", True)
+        self.title('Параметры запроса')
         self.resizable(False, False)
-        self.title('')
+        self.attributes("-topmost", True)
         self.app = app
+        self.db = db
+        self.db.c.execute('''SELECT DISTINCT cow.god FROM cow''')
+        years = self.db.c.fetchall()
+        self.years = []
+        for i in range(len(years)):
+            self.years.append(str(years[i][0]))
 
     def init_entry1(self):
-        self.geometry('200x170+200+100')
-        self.logo = ctk.CTkLabel(self, text='Среднегодовой удой', font=('Arial', 14), wraplength=110)
-        self.logo.grid(row=0, column=0, padx=50, pady=(15, 5))
-        self.combobox = ctk.CTkComboBox(self, width=50, values=['>', '>=', '<', '<='], state='readonly')
-        self.combobox.grid(row=1, column=0, padx=(0, 0), pady=(10, 0))
+        self.geometry('410x170+200+100')
+        self.logo1 = ctk.CTkLabel(self, text='Среднегодовой удой', font=('Arial', 14), wraplength=110, anchor='s')
+        self.logo1.grid(row=0, column=0, padx=(20, 0), pady=(15, 5))
+        self.logo2 = ctk.CTkLabel(self, text='Уровень среднегодового удоя', font=('Arial', 14), wraplength=110,
+                                  anchor='s')
+        self.logo2.grid(row=0, column=1, padx=(10, 0), pady=(15, 5))
+        self.logo3 = ctk.CTkLabel(self, text='Год', font=('Arial', 14), wraplength=110, anchor='s')
+        self.logo3.grid(row=0, column=2, columnspan=2, padx=(25, 0), pady=(15, 5))
+        self.combobox = ctk.CTkComboBox(self, width=60, values=['>', '>=', '<', '<=', '='], state='readonly')
+        self.combobox.grid(row=1, column=0, padx=(20, 0), pady=(10, 0), sticky='s')
         self.combobox.set('>')
+        self.combobox1 = ctk.CTkComboBox(self, values=['Среднее значение'])
+        self.combobox1.grid(row=1, column=1, padx=(10, 0), pady=(10, 0), sticky='s')
+        self.combobox1.set('')
+        self.combobox2 = ctk.CTkComboBox(self, width=90, values=self.years, state='readonly')
+        self.combobox2.grid(row=1, column=2, columnspan=2, padx=(25, 0), pady=(10, 0), sticky='s')
+        self.combobox2.set('2022')
         self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value1)
-        self.btn_ok.grid(row=2, column=0, pady=(10, 0))
+        self.btn_ok.grid(row=2, column=3, columnspan=2, padx=(7, 7), pady=(30, 7), sticky='e')
         self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
-        self.btn_cancel.grid(row=3, column=0, pady=(5, 0))
+        self.btn_cancel.grid(row=2, column=1, columnspan=2, padx=(105, 0), pady=(30, 7), sticky='e')
 
     def send_value1(self):
         if self.app.segments_btn.get() not in 'Отчеты':
             return
+        elif self.combobox1.get() == '':
+            raise Error('Заполнены не все поля')
+        elif not self.combobox1.get().isdigit():
+            if self.combobox1.get() not in 'Среднее значение':
+                raise Error('Введено неверное значение')
         elif self.combobox.get() in '>':
-            self.app.execute_btn1(lambda x, y: x > y, '>')
+            self.app.execute_btn1(lambda x, y: x > y, '>', self.combobox1.get(), int(self.combobox2.get()))
         elif self.combobox.get() in '>=':
-            self.app.execute_btn1(lambda x, y: x >= y, '>=')
+            self.app.execute_btn1(lambda x, y: x >= y, '>=', self.combobox1.get(), int(self.combobox2.get()))
         elif self.combobox.get() in '<':
-            self.app.execute_btn1(lambda x, y: x < y, '<')
+            self.app.execute_btn1(lambda x, y: x < y, '<', self.combobox1.get(), int(self.combobox2.get()))
         elif self.combobox.get() in '<=':
-            self.app.execute_btn1(lambda x, y: x <= y, '<=')
+            self.app.execute_btn1(lambda x, y: x <= y, '<=', self.combobox1.get(), int(self.combobox2.get()))
+        elif self.combobox.get() in '=':
+            self.app.execute_btn1(lambda x, y: x == y, '=', self.combobox1.get(), int(self.combobox2.get()))
+        self.destroy()
 
     def init_entry2(self):
-        self.geometry('200x170+200+100')
-        self.logo = ctk.CTkLabel(self, text='Поголовье молочного стада', font=('Arial', 14), wraplength=150)
-        self.logo.grid(row=0, column=0, columnspan=2, padx=25, pady=(15, 5))
-        self.combobox = ctk.CTkComboBox(self, width=50, values=['>', '>=', '<', '<='], state='readonly')
-        self.combobox.grid(row=1, column=0, padx=(0, 10), pady=(10, 0), sticky='e')
+        self.geometry('325x170+200+100')
+        self.logo1 = ctk.CTkLabel(self, text='Поголовье молочного стада', font=('Arial', 14), wraplength=110, anchor='s')
+        self.logo1.grid(row=0, column=0, padx=(20, 0), pady=(15, 5))
+        self.logo2 = ctk.CTkLabel(self, text='Количество голов', font=('Arial', 14), wraplength=110,
+                                  anchor='s')
+        self.logo2.grid(row=0, column=1, padx=(20, 0), pady=(15, 5))
+        self.logo3 = ctk.CTkLabel(self, text='Год', font=('Arial', 14), wraplength=110, anchor='s')
+        self.logo3.grid(row=0, column=2, columnspan=2, padx=(20, 0), pady=(15, 5))
+        self.combobox = ctk.CTkComboBox(self, width=60, values=['>', '>=', '<', '<=', '='], state='readonly')
+        self.combobox.grid(row=1, column=0, padx=(20, 0), pady=(10, 0), sticky='s')
         self.combobox.set('>')
-        self.entry = ctk.CTkEntry(self, width=50)
-        self.entry.grid(row=1, column=1, padx=(10, 0), pady=(10, 0), sticky='w')
+        self.entry = ctk.CTkEntry(self, width=60)
+        self.entry.grid(row=1, column=1, padx=(20, 0), pady=(10, 0), sticky='s')
+        self.combobox2 = ctk.CTkComboBox(self, width=90, values=self.years, state='readonly')
+        self.combobox2.grid(row=1, column=2, columnspan=2, padx=(20, 0), pady=(10, 0), sticky='s')
+        self.combobox2.set('2022')
         self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value2)
-        self.btn_ok.grid(row=2, column=0, columnspan=2, pady=(10, 0))
+        self.btn_ok.grid(row=2, column=3, columnspan=2, padx=(7, 7), pady=(30, 7), sticky='e')
         self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
-        self.btn_cancel.grid(row=3, column=0, columnspan=2, pady=(5, 0))
+        self.btn_cancel.grid(row=2, column=1, columnspan=2, padx=(53, 0), pady=(30, 7), sticky='e')
 
     def send_value2(self):
         if self.app.segments_btn.get() not in 'Отчеты':
             return
+        elif self.entry.get() == '':
+            raise Error('Заполнены не все поля')
         elif self.combobox.get() in '>':
-            self.app.execute_btn2(lambda x, y: x > y, int(self.entry.get()), '>')
+            self.app.execute_btn2(lambda x, y: x > y, '>', int(self.entry.get()), int(self.combobox2.get()))
         elif self.combobox.get() in '>=':
-            self.app.execute_btn2(lambda x, y: x >= y, int(self.entry.get()), '>=')
+            self.app.execute_btn2(lambda x, y: x >= y, '>=', int(self.entry.get()), int(self.combobox2.get()))
         elif self.combobox.get() in '<':
-            self.app.execute_btn2(lambda x, y: x < y, int(self.entry.get()), '<')
+            self.app.execute_btn2(lambda x, y: x < y, '<', int(self.entry.get()), int(self.combobox2.get()))
         elif self.combobox.get() in '<=':
-            self.app.execute_btn2(lambda x, y: x <= y, int(self.entry.get()), '<=')
+            self.app.execute_btn2(lambda x, y: x <= y, '<=', int(self.entry.get()), int(self.combobox2.get()))
+        elif self.combobox.get() in '=':
+            self.app.execute_btn2(lambda x, y: x == y, '=', int(self.entry.get()), int(self.combobox2.get()))
+        self.destroy()
 
     def init_entry3(self):
-        self.geometry('200x170+200+100')
-        self.logo = ctk.CTkLabel(self, text='Среднегодовой удой', font=('Arial', 14), wraplength=150)
-        self.logo.grid(row=0, column=0, columnspan=2, padx=30, pady=(15, 5))
-        self.combobox = ctk.CTkComboBox(self, width=50, values=['>', '>=', '<', '<='], state='readonly')
-        self.combobox.grid(row=1, column=0, padx=(0, 10), pady=(10, 0), sticky='e')
+        self.geometry('395x170+200+100')
+        self.logo1 = ctk.CTkLabel(self, text='Среднегодовой удой', font=('Arial', 14), wraplength=110,
+                                  anchor='s')
+        self.logo1.grid(row=0, column=0, padx=(20, 0), pady=(15, 5))
+        self.logo2 = ctk.CTkLabel(self, text='Значение среднегодового удоя', font=('Arial', 14), wraplength=110,
+                                  anchor='s')
+        self.logo2.grid(row=0, column=1, padx=(10, 0), pady=(15, 5))
+        self.logo3 = ctk.CTkLabel(self, text='Год', font=('Arial', 14), wraplength=110, anchor='s')
+        self.logo3.grid(row=0, column=2, columnspan=2, padx=(25, 0), pady=(15, 5))
+        self.combobox = ctk.CTkComboBox(self, width=60, values=['>', '>=', '<', '<=', '='], state='readonly')
+        self.combobox.grid(row=1, column=0, padx=(25, 0), pady=(10, 0), sticky='s')
         self.combobox.set('>')
-        self.entry = ctk.CTkEntry(self, width=50)
-        self.entry.grid(row=1, column=1, padx=(10, 0), pady=(10, 0), sticky='w')
+        self.entry = ctk.CTkEntry(self, width=60)
+        self.entry.grid(row=1, column=1, padx=(10, 0), pady=(10, 0), sticky='s')
+        self.combobox2 = ctk.CTkComboBox(self, width=97, values=self.years, state='readonly')
+        self.combobox2.grid(row=1, column=2, columnspan=2, padx=(25, 0), pady=(10, 0), sticky='s')
+        self.combobox2.set('2022')
         self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value3)
-        self.btn_ok.grid(row=2, column=0, columnspan=2, pady=(10, 0))
+        self.btn_ok.grid(row=2, column=3, columnspan=2, padx=(7, 7), pady=(30, 7), sticky='e')
         self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
-        self.btn_cancel.grid(row=3, column=0, columnspan=2, pady=(5, 0))
+        self.btn_cancel.grid(row=2, column=1, columnspan=2, padx=(90, 0), pady=(30, 7), sticky='e')
 
     def send_value3(self):
         if self.app.segments_btn.get() not in 'Отчеты':
             return
+        elif self.entry.get() == '':
+            raise Error('Заполнены не все поля')
         elif self.combobox.get() in '>':
-            self.app.execute_btn3(lambda x, y: x > y, int(self.entry.get()), '>')
+            self.app.execute_btn3(lambda x, y: x > y, '>', float(self.entry.get()), int(self.combobox2.get()))
         elif self.combobox.get() in '>=':
-            self.app.execute_btn3(lambda x, y: x >= y, int(self.entry.get()), '>=')
+            self.app.execute_btn3(lambda x, y: x >= y, '>=', float(self.entry.get()), int(self.combobox2.get()))
         elif self.combobox.get() in '<':
-            self.app.execute_btn3(lambda x, y: x < y, int(self.entry.get()), '<')
+            self.app.execute_btn3(lambda x, y: x < y, '<', float(self.entry.get()), int(self.combobox2.get()))
         elif self.combobox.get() in '<=':
-            self.app.execute_btn3(lambda x, y: x <= y, int(self.entry.get()), '<=')
+            self.app.execute_btn3(lambda x, y: x <= y, '<=', float(self.entry.get()), int(self.combobox2.get()))
+        elif self.combobox.get() in '=':
+            self.app.execute_btn3(lambda x, y: x == y, '=', float(self.entry.get()), int(self.combobox2.get()))
+        self.destroy()
 
     def init_entry4(self):
-        self.geometry('200x170+200+100')
-        self.logo = ctk.CTkLabel(self, text='Поголовье молочного стада', font=('Arial', 14), wraplength=150)
-        self.logo.grid(row=0, column=0, columnspan=2, padx=30, pady=(15, 5))
-        self.combobox = ctk.CTkComboBox(self, width=50, values=['>', '>=', '<', '<='], state='readonly')
-        self.combobox.grid(row=1, column=0, padx=(0, 10), pady=(10, 0), sticky='e')
+        self.geometry('325x170+200+100')
+        self.logo1 = ctk.CTkLabel(self, text='Поголовье молочного стада', font=('Arial', 14), wraplength=110,
+                                  anchor='s')
+        self.logo1.grid(row=0, column=0, padx=(20, 0), pady=(15, 5))
+        self.logo2 = ctk.CTkLabel(self, text='Количество голов', font=('Arial', 14), wraplength=110,
+                                  anchor='s')
+        self.logo2.grid(row=0, column=1, padx=(20, 0), pady=(15, 5))
+        self.logo3 = ctk.CTkLabel(self, text='Год', font=('Arial', 14), wraplength=110, anchor='s')
+        self.logo3.grid(row=0, column=2, columnspan=2, padx=(20, 0), pady=(15, 5))
+        self.combobox = ctk.CTkComboBox(self, width=60, values=['>', '>=', '<', '<=', '='], state='readonly')
+        self.combobox.grid(row=1, column=0, padx=(20, 0), pady=(10, 0), sticky='s')
         self.combobox.set('>')
-        self.entry = ctk.CTkEntry(self, width=50)
-        self.entry.grid(row=1, column=1, padx=(10, 0), pady=(10, 0), sticky='w')
+        self.entry = ctk.CTkEntry(self, width=60)
+        self.entry.grid(row=1, column=1, padx=(20, 0), pady=(10, 0), sticky='s')
+        self.combobox2 = ctk.CTkComboBox(self, width=90, values=self.years, state='readonly')
+        self.combobox2.grid(row=1, column=2, columnspan=2, padx=(20, 0), pady=(10, 0), sticky='s')
+        self.combobox2.set('2022')
         self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value4)
-        self.btn_ok.grid(row=2, column=0, columnspan=2, pady=(10, 0))
+        self.btn_ok.grid(row=2, column=3, columnspan=2, padx=(7, 7), pady=(30, 7), sticky='e')
         self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
-        self.btn_cancel.grid(row=3, column=0, columnspan=2, pady=(5, 0))
+        self.btn_cancel.grid(row=2, column=1, columnspan=2, padx=(53, 0), pady=(30, 7), sticky='e')
 
     def send_value4(self):
         if self.app.segments_btn.get() not in 'Отчеты':
             return
+        elif self.entry.get() == '':
+            raise Error('Заполнены не все поля')
         elif self.combobox.get() in '>':
-            self.app.execute_btn4(lambda x, y: x > y, int(self.entry.get()), '>')
+            self.app.execute_btn4(lambda x, y: x > y, '>', int(self.entry.get()), int(self.combobox2.get()))
         elif self.combobox.get() in '>=':
-            self.app.execute_btn4(lambda x, y: x >= y, int(self.entry.get()), '>=')
+            self.app.execute_btn4(lambda x, y: x >= y, '>=', int(self.entry.get()), int(self.combobox2.get()))
         elif self.combobox.get() in '<':
-            self.app.execute_btn4(lambda x, y: x < y, int(self.entry.get()), '<')
+            self.app.execute_btn4(lambda x, y: x < y, '<', int(self.entry.get()), int(self.combobox2.get()))
         elif self.combobox.get() in '<=':
-            self.app.execute_btn4(lambda x, y: x <= y, int(self.entry.get()), '<=')
+            self.app.execute_btn4(lambda x, y: x <= y, '<=', int(self.entry.get()), int(self.combobox2.get()))
+        elif self.combobox.get() in '=':
+            self.app.execute_btn4(lambda x, y: x == y, '=', int(self.entry.get()), int(self.combobox2.get()))
+        self.destroy()
 
     def init_entry5(self):
-        self.geometry('200x170+200+100')
-        self.logo = ctk.CTkLabel(self, text='Сельскохозяйственные организации', font=('Arial', 14), wraplength=155)
-        self.logo.grid(row=0, column=0, columnspan=2, padx=25, pady=(15, 5))
+        self.geometry('312x154+200+100')
+        self.logo1 = ctk.CTkLabel(self, text='Сельскохозяйственные организации', font=('Arial', 14), wraplength=155,
+                                  anchor=tk.CENTER)
+        self.logo1.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(15, 5))
         self.combobox = ctk.CTkComboBox(self, width=150, values=['Рентабельные', 'Нерентабельные'], state='readonly')
-        self.combobox.grid(row=1, column=0, padx=0, pady=(10, 0), sticky='e')
+        self.combobox.grid(row=1, column=0, padx=(20, 0), pady=(10, 0), sticky='s')
         self.combobox.set('Рентабельные')
+        self.logo2 = ctk.CTkLabel(self, text='Год', font=('Arial', 14), wraplength=110, anchor='s')
+        self.logo2.grid(row=0, column=1, columnspan=2, padx=(20, 0), pady=(15, 5))
+        self.combobox2 = ctk.CTkComboBox(self, width=90, values=self.years, state='readonly')
+        self.combobox2.grid(row=1, column=1, columnspan=2, padx=(20, 0), pady=(10, 0), sticky='s')
+        self.combobox2.set('2022')
         self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.send_value5)
-        self.btn_ok.grid(row=2, column=0, columnspan=2, pady=(10, 0))
+        self.btn_ok.grid(row=2, column=2, columnspan=2, padx=(7, 7), pady=(30, 7), sticky='e')
         self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
-        self.btn_cancel.grid(row=3, column=0, columnspan=2, pady=(5, 0))
+        self.btn_cancel.grid(row=2, column=0, columnspan=2, padx=(130, 0), pady=(30, 7), sticky='e')
 
     def send_value5(self):
         if self.app.segments_btn.get() not in 'Отчеты':
             return
         elif self.combobox.get() in 'Рентабельные':
-            self.app.execute_btn5(lambda x, y: x >= y, 'рентабельных')
+            self.app.execute_btn5(lambda x, y: x >= y, 'рентабельных', int(self.combobox2.get()))
         elif self.combobox.get() in 'Нерентабельные':
-            self.app.execute_btn5(lambda x, y: x < y, 'нерентабельных')
+            self.app.execute_btn5(lambda x, y: x < y, 'нерентабельных', int(self.combobox2.get()))
+        self.destroy()
 
 
 class Agree(ctk.CTkToplevel):
@@ -2272,6 +2399,23 @@ class Agree(ctk.CTkToplevel):
         self.callback(self.flag)
         self.destroy()
 
+
+class Error(ctk.CTkToplevel, Exception):
+    def __init__(self, text):
+        super().__init__()
+        self.geometry('220x100+500+300')
+        self.resizable(False, False)
+        self.attributes('-topmost', True)
+        self.grab_set()
+        self.title('Ошибка')
+        self.text = text
+        self.init_main()
+
+    def init_main(self):
+        self.logo = ctk.CTkLabel(self, text=self.text, font=('Arial', 15), anchor=tk.CENTER, wraplength=150)
+        self.logo.grid(row=0, column=0, padx=45, pady=(15, 0))
+        self.btn_close = ctk.CTkButton(self, width=80, text='Закрыть', command=self.destroy)
+        self.btn_close.grid(row=1, column=0, padx=35, pady=(20, 0))
 
 class DB:
     def __init__(self):
