@@ -39,7 +39,6 @@ class App(ctk.CTk):
         self.segments_btn.set('Главная')
         self.make_main_interface()
 
-
     def show_interface(self, value):
         if value == 'Главная':
             self.page.grid_remove()
@@ -84,7 +83,8 @@ class App(ctk.CTk):
 
         for i in range(len(column_names)):
             if column_names[i] in 'god':
-                self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]])
+                self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
+                                  command=lambda c=column_names[i]: self.sort_tree_column(c, False))
                 self.tree.column(column_names[i], width=40, anchor=tk.W)
                 continue
             self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
@@ -116,7 +116,8 @@ class App(ctk.CTk):
     join raion on zona.id = raion.id_zona
     join organization on raion.id = organization.id_raion
     join milk on milk.id_organization = organization.id
-    join cow on cow.id_organization = organization.id''')
+    join cow on cow.id_organization = organization.id
+    WHERE cow.god = milk.god AND cow.god = 2022''')
             row1 = tuple([i for i in self.db.c.fetchall()])
             row2 = []
             table = 'milk'
@@ -263,7 +264,6 @@ class App(ctk.CTk):
                 result.append(calc)
 
             row2.append(tuple(result.copy()))
-
             row1 = list(row1)
             for i in range(len(row1)):
                 row1[i] = list(row1[i])
@@ -291,7 +291,7 @@ class App(ctk.CTk):
                     flag = True
 
     def get_values_for_main(self, column_names, table):
-        self.db.c.execute(f'''SELECT {table}.{column_names[0]} FROM {table} ORDER BY god''')
+        self.db.c.execute(f'''SELECT {table}.{column_names[0]} FROM {table} ORDER BY id_organization''')
         return self.db.c.fetchall()
 
     def sort_tree_column(self, column, reverse):
@@ -519,7 +519,7 @@ class App(ctk.CTk):
                 lst[i][-1] = self.db.c.fetchall()[0][0]
         return lst
 
-    def make_calculations(self, column_name):
+    def make_calculations(self, column_name, god=2022):
         if self.segments_btn.get() == 'Таблицы':
             self.edit_btn.configure(state=tk.DISABLED)
             self.table = column_name
@@ -532,7 +532,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godproizvedeno_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             table = 'cow'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
@@ -542,12 +542,17 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
                     column_names.append(_column_names[i])
 
-            data_cow = self.get_values(column_names, table)
+            data_cow = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
-                calc = round(data_milk[i][1] * 100 / data_cow[i][1], 2)
-                result.append((data_milk[i][0], calc, data_milk[i][2]))
+                try:
+                    calc = round(data_milk[i][1] * 100 / data_cow[i][1], 2)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
 
             column_names[1] = column_name
 
@@ -567,7 +572,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godpriplodid_organization':
                     column_names.append(_column_names[i])
 
-            data_cow = self.get_values(column_names, table)
+            data_cow = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -576,12 +581,17 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
                     column_names.append(_column_names[i])
 
-            data_cow2 = self.get_values(column_names, table)
+            data_cow2 = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_cow)):
-                calc = round(data_cow[i][1] / data_cow2[i][1] * 100, 2)
-                result.append((data_cow[i][0], calc, data_cow[i][2]))
+                try:
+                    calc = round(data_cow[i][1] / data_cow2[i][1] * 100, 2)
+                    result.append((data_cow[i][0], calc, data_cow[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_cow[i][0], 0, data_cow[i][2]))
+                else:
+                    pass
 
             column_names[1] = column_name
 
@@ -601,7 +611,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godzatrati_na_molochnoe_stadoid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -610,12 +620,17 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
                     column_names.append(_column_names[i])
 
-            data_cow2 = self.get_values(column_names, table)
+            data_cow2 = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
-                calc = round(data_milk[i][1] / data_cow2[i][1], 2)
-                result.append((data_milk[i][0], calc, data_milk[i][2]))
+                try:
+                    calc = round(data_milk[i][1] / data_cow2[i][1], 2)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
 
             column_names[1] = column_name
 
@@ -635,7 +650,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godpolnaya_sebestoimost_realizovanogo_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -644,7 +659,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk2 = self.get_values(column_names, table)
+            data_milk2 = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -653,7 +668,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godrealizovano_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk3 = self.get_values(column_names, table)
+            data_milk3 = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
@@ -683,7 +698,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godrealizovano_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -692,12 +707,17 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godproizvedeno_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk2 = self.get_values(column_names, table)
+            data_milk2 = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
-                calc = int(data_milk[i][1] / data_milk2[i][1] * 100)
-                result.append((data_milk[i][0], calc, data_milk[i][2]))
+                try:
+                    calc = int(data_milk[i][1] / data_milk2[i][1] * 100)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
 
             column_names[1] = column_name
 
@@ -709,16 +729,6 @@ class App(ctk.CTk):
                 return row
 
         elif column_name in VALUES_CB_CALCULATE[5]:
-            table = 'organization'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'idploshad_selskoxozyastvennih_ugodiynazvanie':
-                    column_names.append(_column_names[i])
-
-            data_org = self.get_values(column_names, table)
-
             table = 'cow'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -727,7 +737,24 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
                     column_names.append(_column_names[i])
 
-            data_cow = self.get_values(column_names, table)
+            data_cow = self.get_values(column_names, table, god)
+
+            indexes_of_organization = tuple([i[-1] for i in data_cow])
+            if len(indexes_of_organization) == 1:
+                indexes_of_organization = f'({indexes_of_organization[0]})'
+
+            table = 'organization'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'idploshad_selskoxozyastvennih_ugodiynazvanie':
+                    column_names.append(_column_names[i])
+            column_names.append('id')
+
+            data_org = self.get_values(column_names, table, indexes=indexes_of_organization)
+
+            del column_names[-1]
 
             result = []
             for i in range(len(data_cow)):
@@ -739,6 +766,7 @@ class App(ctk.CTk):
                 else:
                     pass
 
+            column_names[0] = 'god'
             column_names[1] = column_name
 
             self.make_tree(column_names)
@@ -756,7 +784,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godproizvodstvennaya_sebestoimost_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -765,12 +793,17 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godproizvedeno_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk2 = self.get_values(column_names, table)
+            data_milk2 = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
-                calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 2)
-                result.append((data_milk[i][0], calc, data_milk[i][2]))
+                try:
+                    calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 2)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
 
             column_names[1] = column_name
 
@@ -790,7 +823,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -799,7 +832,7 @@ class App(ctk.CTk):
                 if _column_names[i] in 'godpolnaya_sebestoimost_realizovanogo_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk2 = self.get_values(column_names, table)
+            data_milk2 = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
@@ -820,9 +853,20 @@ class App(ctk.CTk):
             else:
                 return row
 
-    def get_values(self, column_names, table):
+    def get_values(self, column_names, table, god=2022, indexes=None):
+        if 'god' in column_names:
+            self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
+                                      {table}.{column_names[2]} FROM {table} WHERE god = {god} 
+                                      ORDER BY {column_names[-1]}''')
+            return self.db.c.fetchall()
+        if indexes is not None:
+            self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
+                                                  {table}.{column_names[2]} FROM {table} 
+                                                  WHERE id IN {indexes}
+                                                  ORDER BY {column_names[-1]}''')
+            return self.db.c.fetchall()
         self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
-                          {table}.{column_names[2]} FROM {table} ORDER BY {column_names[2]}''')
+                          {table}.{column_names[2]} FROM {table} ORDER BY {column_names[-1]}''')
         return self.db.c.fetchall()
 
     def show_table(self, values): # заполнение и вывод значений столбцов на экран
@@ -944,11 +988,7 @@ class App(ctk.CTk):
         self.btn5.grid(row=5, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7, sticky='ew')
 
     def execute_btn1(self, condition, symbol, avg, year): # сделать условие на проверку года, выбор значений
-        data = self.make_calculations(VALUES_CB_CALCULATE[0])
-        for i in range(len(data) - 1, -1, -1):
-            if data[i][0] == year:
-                continue
-            del data[i]
+        data = self.make_calculations(VALUES_CB_CALCULATE[0], year)
         numbers_from_data = [data[i][1] for i in range(len(data))]
         if avg == 'Среднее значение':
             avg = round(mean(numbers_from_data), 2)
@@ -970,11 +1010,7 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn2(self, condition, symbol, condition_number, year):
-        data = self.make_calculations(VALUES_CB_CALCULATE[5]) # поголовье на 100 га
-        for i in range(len(data) - 1, -1, -1):
-            if data[i][0] == year:
-                continue
-            del data[i]
+        data = self.make_calculations(VALUES_CB_CALCULATE[5], year) # поголовье на 100 га
         numbers_from_data = [data[i][1] for i in range(len(data))]
         for i in range(len(numbers_from_data) - 1, -1, -1):
             if not(condition(numbers_from_data[i], condition_number)):
@@ -993,13 +1029,8 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn3(self, condition, symbol, condition_number, year):
-        data2 = self.make_calculations(VALUES_CB_CALCULATE[0]) # удой
-        data1 = self.make_calculations(VALUES_CB_CALCULATE[6]) # произведено молока
-        for i in range(len(data2) - 1, -1, -1):
-            if data2[i][0] == year:
-                continue
-            del data2[i]
-            del data1[i]
+        data2 = self.make_calculations(VALUES_CB_CALCULATE[0], year) # удой
+        data1 = self.make_calculations(VALUES_CB_CALCULATE[6], year) # произведено молока
         for i in range(len(data2) - 1, -1, -1):
             if not(condition(data2[i][1], condition_number)):
                 del data1[i]
@@ -1021,13 +1052,8 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn4(self, condition, symbol, condition_number, year):
-        data2 = self.make_calculations(VALUES_CB_CALCULATE[5])
-        data1 = self.make_calculations(VALUES_CB_CALCULATE[0])
-        for i in range(len(data2) - 1, -1, -1):
-            if data2[i][0] == year:
-                continue
-            del data2[i]
-            del data1[i]
+        data2 = self.make_calculations(VALUES_CB_CALCULATE[5], year)
+        data1 = self.make_calculations(VALUES_CB_CALCULATE[0], year)
         for i in range(len(data1) - 1, -1, -1):
             if not(condition(data2[i][1], condition_number)):
                 del data1[i]
@@ -1045,13 +1071,8 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn5(self, condition, symbol, year):
-        data2 = self.make_calculations(VALUES_CB_CALCULATE[3])
-        data1 = self.make_calculations(VALUES_CB_CALCULATE[7])
-        for i in range(len(data2) - 1, -1, -1):
-            if data2[i][0] == year:
-                continue
-            del data2[i]
-            del data1[i]
+        data2 = self.make_calculations(VALUES_CB_CALCULATE[3], year)
+        data1 = self.make_calculations(VALUES_CB_CALCULATE[7], year)
         for i in range(len(data2) - 1, -1, -1):
             if not(condition(data2[i][1], 0.0)):
                 del data1[i]
@@ -1131,7 +1152,8 @@ class Table(ctk.CTkToplevel):
     def create_table(self, column_names, table):
         if table == 'Данные по молоку' or table == 'Данные по коровам':
             self.make_tree(column_names)
-            self.db.c.execute(f'''SELECT {CONSTANTS[table]}.{f', {CONSTANTS[table]}.'.join(column_names)} FROM {CONSTANTS[table]}''')
+            self.db.c.execute(f'''SELECT {CONSTANTS[table]}.{f', {CONSTANTS[table]}.'.join(column_names)} 
+                              FROM {CONSTANTS[table]} WHERE god = 2022''')
             row = self.change_foreign_key(self.db.c.fetchall(), table)
 
             self.size(len(column_names), len(row))
@@ -1256,7 +1278,7 @@ class Table(ctk.CTkToplevel):
 
         self.tree.heading(column, command=lambda c=column: self.sort_tree_column(c, not reverse))
 
-    def make_calculations(self, column_name):
+    def make_calculations(self, column_name, god=2022):
         self.app.edit_btn.configure(state=tk.DISABLED)
         self.app.last_choice = column_name
         if column_name in VALUES_CB_CALCULATE[0]:
@@ -1268,7 +1290,7 @@ class Table(ctk.CTkToplevel):
                 if _column_names[i] in 'godproizvedeno_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             table = 'cow'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
@@ -1278,123 +1300,12 @@ class Table(ctk.CTkToplevel):
                 if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
                     column_names.append(_column_names[i])
 
-            data_cow = self.get_values(column_names, table)
-
-            result = []
-            for i in range(len(data_milk)):
-                calc = round(data_milk[i][1] * 100 / data_cow[i][1], 2)
-                result.append((data_milk[i][0], calc, data_milk[i][2]))
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
-        if column_name in VALUES_CB_CALCULATE[1]:
-            table = 'cow'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godpriplodid_organization':
-                    column_names.append(_column_names[i])
-
-            data_cow = self.get_values(column_names, table)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
-                    column_names.append(_column_names[i])
-
-            data_cow2 = self.get_values(column_names, table)
-
-            result = []
-            for i in range(len(data_cow)):
-                calc = round(data_cow[i][1] / data_cow2[i][1] * 100, 2)
-                result.append((data_cow[i][0], calc, data_cow[i][2]))
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
-        if column_name in VALUES_CB_CALCULATE[2]:
-            table = 'cow'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godzatrati_na_molochnoe_stadoid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values(column_names, table)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
-                    column_names.append(_column_names[i])
-
-            data_cow2 = self.get_values(column_names, table)
-
-            result = []
-            for i in range(len(data_milk)):
-                calc = round(data_milk[i][1] / data_cow2[i][1], 2)
-                result.append((data_milk[i][0], calc, data_milk[i][2]))
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
-        if column_name in VALUES_CB_CALCULATE[3]:
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godpolnaya_sebestoimost_realizovanogo_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values(column_names, table)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk2 = self.get_values(column_names, table)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godrealizovano_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk3 = self.get_values(column_names, table)
+            data_cow = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
                 try:
-                    calc = round((data_milk2[i][1] / data_milk3[i][1] * 1000) - (data_milk[i][1] / data_milk3[i][1] * 1000), 2)
+                    calc = round(data_milk[i][1] * 100 / data_cow[i][1], 2)
                     result.append((data_milk[i][0], calc, data_milk[i][2]))
                 except ZeroDivisionError:
                     result.append((data_milk[i][0], 0, data_milk[i][2]))
@@ -1410,7 +1321,134 @@ class Table(ctk.CTkToplevel):
 
             self.show_table(row)
 
-        if column_name in VALUES_CB_CALCULATE[4]:
+        elif column_name in VALUES_CB_CALCULATE[1]:
+            table = 'cow'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godpriplodid_organization':
+                    column_names.append(_column_names[i])
+
+            data_cow = self.get_values(column_names, table, god)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
+                    column_names.append(_column_names[i])
+
+            data_cow2 = self.get_values(column_names, table, god)
+
+            result = []
+            for i in range(len(data_cow)):
+                try:
+                    calc = round(data_cow[i][1] / data_cow2[i][1] * 100, 2)
+                    result.append((data_cow[i][0], calc, data_cow[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_cow[i][0], 0, data_cow[i][2]))
+                else:
+                    pass
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            row = self.change_foreign_key(result, table)
+
+            self.size(len(column_names), len(row))
+
+            self.show_table(row)
+
+        elif column_name in VALUES_CB_CALCULATE[2]:
+            table = 'cow'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godzatrati_na_molochnoe_stadoid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table, god)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
+                    column_names.append(_column_names[i])
+
+            data_cow2 = self.get_values(column_names, table, god)
+
+            result = []
+            for i in range(len(data_milk)):
+                try:
+                    calc = round(data_milk[i][1] / data_cow2[i][1], 2)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            row = self.change_foreign_key(result, table)
+
+            self.size(len(column_names), len(row))
+
+            self.show_table(row)
+
+        elif column_name in VALUES_CB_CALCULATE[3]:
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godpolnaya_sebestoimost_realizovanogo_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table, god)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk2 = self.get_values(column_names, table, god)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godrealizovano_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk3 = self.get_values(column_names, table, god)
+
+            result = []
+            for i in range(len(data_milk)):
+                try:
+                    calc = round(
+                        (data_milk2[i][1] / data_milk3[i][1] * 1000) - (data_milk[i][1] / data_milk3[i][1] * 1000), 2)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            row = self.change_foreign_key(result, table)
+
+            self.size(len(column_names), len(row))
+
+            self.show_table(row)
+
+        elif column_name in VALUES_CB_CALCULATE[4]:
             table = 'milk'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -1419,7 +1457,7 @@ class Table(ctk.CTkToplevel):
                 if _column_names[i] in 'godrealizovano_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -1428,12 +1466,17 @@ class Table(ctk.CTkToplevel):
                 if _column_names[i] in 'godproizvedeno_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk2 = self.get_values(column_names, table)
+            data_milk2 = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
-                calc = int(data_milk[i][1] / data_milk2[i][1] * 100)
-                result.append((data_milk[i][0], calc, data_milk[i][2]))
+                try:
+                    calc = int(data_milk[i][1] / data_milk2[i][1] * 100)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
 
             column_names[1] = column_name
 
@@ -1453,7 +1496,11 @@ class Table(ctk.CTkToplevel):
                 if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
                     column_names.append(_column_names[i])
 
-            data_cow = self.get_values(column_names, table)
+            data_cow = self.get_values(column_names, table, god)
+
+            indexes_of_organization = tuple([i[-1] for i in data_cow])
+            if len(indexes_of_organization) == 1:
+                indexes_of_organization = f'({indexes_of_organization[0]})'
 
             table = 'organization'
             self.db.c.execute(f'''PRAGMA table_info({table})''')
@@ -1462,8 +1509,11 @@ class Table(ctk.CTkToplevel):
             for i in range(len(_column_names)):
                 if _column_names[i] in 'idploshad_selskoxozyastvennih_ugodiynazvanie':
                     column_names.append(_column_names[i])
+            column_names.append('id')
 
-            data_org = self.get_values(column_names, table)
+            data_org = self.get_values(column_names, table, indexes=indexes_of_organization)
+
+            del column_names[-1]
 
             result = []
             for i in range(len(data_cow)):
@@ -1475,6 +1525,7 @@ class Table(ctk.CTkToplevel):
                 else:
                     pass
 
+            column_names[0] = 'god'
             column_names[1] = column_name
 
             self.make_tree(column_names)
@@ -1492,7 +1543,7 @@ class Table(ctk.CTkToplevel):
                 if _column_names[i] in 'godproizvodstvennaya_sebestoimost_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -1501,12 +1552,17 @@ class Table(ctk.CTkToplevel):
                 if _column_names[i] in 'godproizvedeno_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk2 = self.get_values(column_names, table)
+            data_milk2 = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
-                calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 2)
-                result.append((data_milk[i][0], calc, data_milk[i][2]))
+                try:
+                    calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 2)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
 
             column_names[1] = column_name
 
@@ -1526,7 +1582,7 @@ class Table(ctk.CTkToplevel):
                 if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk = self.get_values(column_names, table)
+            data_milk = self.get_values(column_names, table, god)
 
             self.db.c.execute(f'''PRAGMA table_info({table})''')
             column_names = []
@@ -1535,7 +1591,7 @@ class Table(ctk.CTkToplevel):
                 if _column_names[i] in 'godpolnaya_sebestoimost_realizovanogo_molokaid_organization':
                     column_names.append(_column_names[i])
 
-            data_milk2 = self.get_values(column_names, table)
+            data_milk2 = self.get_values(column_names, table, god)
 
             result = []
             for i in range(len(data_milk)):
@@ -1556,9 +1612,20 @@ class Table(ctk.CTkToplevel):
 
             self.show_table(row)
 
-    def get_values(self, column_names, table):
+    def get_values(self, column_names, table, god=2022, indexes=None):
+        if 'god' in column_names:
+            self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
+                                      {table}.{column_names[2]} FROM {table} WHERE god = {god} 
+                                      ORDER BY {column_names[-1]}''')
+            return self.db.c.fetchall()
+        if indexes is not None:
+            self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
+                                                  {table}.{column_names[2]} FROM {table} 
+                                                  WHERE id IN {indexes}
+                                                  ORDER BY {column_names[-1]}''')
+            return self.db.c.fetchall()
         self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
-                              {table}.{column_names[2]} FROM {table} ORDER BY {column_names[0]}''')
+                          {table}.{column_names[2]} FROM {table} ORDER BY {column_names[-1]}''')
         return self.db.c.fetchall()
 
 
@@ -2196,11 +2263,16 @@ class InputValue(ctk.CTkToplevel):
     def send_value1(self):
         if self.app.segments_btn.get() not in 'Отчеты':
             return
-        elif self.combobox1.get() == '':
-            raise Error('Заполнены не все поля')
-        elif not self.combobox1.get().isdigit():
+        if not self.combobox1.get().isdigit():
             if self.combobox1.get() not in 'Среднее значение':
-                raise Error('Введено неверное значение')
+                try:
+                    check = float(self.combobox1.get())
+                except ValueError:
+                    raise Error('Введено неверное значение')
+                else:
+                    pass
+        if self.combobox1.get() == '':
+            raise Error('Заполнены не все поля')
         elif self.combobox.get() in '>':
             self.app.execute_btn1(lambda x, y: x > y, '>', self.combobox1.get(), int(self.combobox2.get()))
         elif self.combobox.get() in '>=':
@@ -2422,8 +2494,6 @@ class DB:
         self.conn = sqlite3.connect('db.db')
         self.c = self.conn.cursor()
         self.conn.commit()
-
-
 
 
 if __name__ == "__main__":
