@@ -1029,6 +1029,7 @@ class App(ctk.CTk):
         self.btn5.grid(row=5, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7, sticky='ew')
 
     def execute_btn1(self, condition, symbol, avg, year):
+        self.bg.destroy()
         data = self.make_calculations(VALUES_CB_CALCULATE[0], year)
         numbers_from_data = [data[i][1] for i in range(len(data))]
         if avg == 'Среднее значение':
@@ -1051,6 +1052,7 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn2(self, condition, symbol, condition_number, year):
+        self.bg.destroy()
         data = self.make_calculations(VALUES_CB_CALCULATE[5], year) # поголовье на 100 га
         numbers_from_data = [data[i][1] for i in range(len(data))]
         for i in range(len(numbers_from_data) - 1, -1, -1):
@@ -1070,6 +1072,7 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn3(self, condition, symbol, condition_number, year):
+        self.bg.destroy()
         data2 = self.make_calculations(VALUES_CB_CALCULATE[0], year) # удой
         data1 = self.make_calculations(VALUES_CB_CALCULATE[6], year) # произведено молока
         for i in range(len(data2) - 1, -1, -1):
@@ -1093,6 +1096,7 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn4(self, condition, symbol, condition_number, year):
+        self.bg.destroy()
         data2 = self.make_calculations(VALUES_CB_CALCULATE[5], year)
         data1 = self.make_calculations(VALUES_CB_CALCULATE[0], year)
         for i in range(len(data1) - 1, -1, -1):
@@ -1112,6 +1116,7 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn5(self, condition, symbol, year):
+        self.bg.destroy()
         data2 = self.make_calculations(VALUES_CB_CALCULATE[3], year)
         data1 = self.make_calculations(VALUES_CB_CALCULATE[7], year)
         for i in range(len(data2) - 1, -1, -1):
