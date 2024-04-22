@@ -1138,32 +1138,36 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
     
     def export_to_excel(self, text):
-        file_path = filedialog.asksaveasfilename(defaultextension=".xlsx",
-                                                 filetypes=[("Книга Excel", "*.xlsx"), ("All files", "*.*")],
-                                                 initialfile='Отчет по базе данных')
-        if file_path:
-            if os.path.exists(file_path):
-                wb = load_workbook(filename=file_path, read_only=False)
-                new_sheet = wb.create_sheet(f'Отчет{len(wb.sheetnames) + 1}' if 'Отчет' in wb.sheetnames else 'Отчет')
-                ws = new_sheet
-            else:
-                wb = Workbook()
-                ws = wb.active
-                ws.title = 'Отчет'
+        try:
+            file_path = filedialog.asksaveasfilename(defaultextension=".xlsx",
+                                                     filetypes=[("Книга Excel", "*.xlsx"), ("All files", "*.*")],
+                                                     initialfile='Отчет по базе данных')
+            if file_path:
+                if os.path.exists(file_path):
+                    wb = load_workbook(filename=file_path, read_only=False)
+                    new_sheet = wb.create_sheet(f'Отчет{len(wb.sheetnames) + 1}' if 'Отчет' in wb.sheetnames else 'Отчет')
+                    ws = new_sheet
+                else:
+                    wb = Workbook()
+                    ws = wb.active
+                    ws.title = 'Отчет'
 
-            for items in text:
-                ws.append(items.split('///'))
+                for items in text:
+                    ws.append(items.split('///'))
 
-            columns = [CONSTANTS[i] for i in self.tree['columns']]
-            ws.append(columns)
+                columns = [CONSTANTS[i] for i in self.tree['columns']]
+                ws.append(columns)
 
-            for item in self.tree.get_children():
-                values = self.tree.item(item)['values']
-                ws.append(values)
+                for item in self.tree.get_children():
+                    values = self.tree.item(item)['values']
+                    ws.append(values)
 
-            ws.column_dimensions['B'].width = 40
-            ws.column_dimensions['C'].width = 40
-            wb.save(file_path)
+                ws.column_dimensions['B'].width = 40
+                ws.column_dimensions['C'].width = 40
+                wb.save(file_path)
+                os.startfile(file_path)
+        except PermissionError:
+            raise Error('Необходимо закрыть файл')
 
     def open_bg_logo(self):
         self.bg = ctk.CTkLabel(self.page, image=self.bg_image, text='')
@@ -2524,10 +2528,10 @@ class Agree(ctk.CTkToplevel):
         self.label.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(15, 0), sticky='nsew')
 
         self.ok_btn = ctk.CTkButton(self, width=60, text='Да', command=self.handle_yes)
-        self.ok_btn.grid(row=1, column=0, padx=(25, 0), pady=(15, 0))
+        self.ok_btn.grid(row=1, column=0, padx=(25, 0), pady=(20, 0))
 
         self.cancel_btn = ctk.CTkButton(self, width=60, text='Нет', command=self.handle_no)
-        self.cancel_btn.grid(row=1, column=1, padx=(0, 25), pady=(15, 0), sticky='e')
+        self.cancel_btn.grid(row=1, column=1, padx=(0, 25), pady=(20, 0), sticky='e')
 
         self.columnconfigure(1, weight=1)
 
@@ -2555,9 +2559,9 @@ class Error(ctk.CTkToplevel, Exception):
 
     def init_main(self):
         self.logo = ctk.CTkLabel(self, text=self.text, font=('Arial', 15), anchor=tk.CENTER, wraplength=150)
-        self.logo.grid(row=0, column=0, padx=45, pady=(15, 0))
+        self.logo.place(x=45, y=15)
         self.btn_close = ctk.CTkButton(self, width=80, text='Закрыть', command=self.destroy)
-        self.btn_close.grid(row=1, column=0, padx=35, pady=(20, 0))
+        self.btn_close.place(x=70, y=65)
 
 
 class DB:
