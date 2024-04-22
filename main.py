@@ -12,7 +12,6 @@ from PIL import Image
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
 
-
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
@@ -406,8 +405,11 @@ class App(ctk.CTk):
             self.window_2.grid_remove()
             self.flag = True
         if table == 'Данные по молоку':
-            self.bg.destroy()
-            self.bg = None
+            try:
+                self.bg.destroy()
+                self.bg = None
+            except AttributeError:
+                pass
             self.checkbox.configure(state=tk.DISABLED)
             self.checkbox.select()
             self.window_2 = ctk.CTkFrame(self.page, width=300, height=300)
@@ -444,8 +446,11 @@ class App(ctk.CTk):
 
             self.flag = False
         elif table == 'Данные по коровам':
-            self.bg.destroy()
-            self.bg = None
+            try:
+                self.bg.destroy()
+                self.bg = None
+            except AttributeError:
+                pass
             self.checkbox.configure(state=tk.DISABLED)
             self.checkbox.select()
             self.window_2 = ctk.CTkFrame(self.page, width=300, height=300)
@@ -2527,10 +2532,10 @@ class Agree(ctk.CTkToplevel):
         self.label = ctk.CTkLabel(self, text='Вы уверены?', font=('Arial', 17), anchor=tk.CENTER)
         self.label.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(15, 0), sticky='nsew')
 
-        self.ok_btn = ctk.CTkButton(self, width=60, text='Да', command=self.handle_yes)
+        self.ok_btn = ctk.CTkButton(self, width=67, text='Да', command=self.handle_yes)
         self.ok_btn.grid(row=1, column=0, padx=(25, 0), pady=(20, 0))
 
-        self.cancel_btn = ctk.CTkButton(self, width=60, text='Нет', command=self.handle_no)
+        self.cancel_btn = ctk.CTkButton(self, width=67, text='Нет', command=self.handle_no)
         self.cancel_btn.grid(row=1, column=1, padx=(0, 25), pady=(20, 0), sticky='e')
 
         self.columnconfigure(1, weight=1)
