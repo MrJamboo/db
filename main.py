@@ -12,6 +12,7 @@ from PIL import Image
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
 
+
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
@@ -1697,7 +1698,7 @@ class AddData(ctk.CTkToplevel):
         self.title('Добавить данные')
         self.geometry('326x207+200+200')
         self.resizable(False, False)
-        self.after(100, self.focus)
+        self.attributes("-topmost", True)
         self.db = db
         self.flag = True
         self.protocol("WM_DELETE_WINDOW", self.on_closing)  # при закрытии окна вызываем функцию
@@ -1970,7 +1971,7 @@ class EditData(ctk.CTkToplevel):
         super().__init__()
         self.title('Изменить данные')
         self.resizable(False, False)
-        self.after(100, self.focus)
+        self.attributes("-topmost", True)
         self.db = db
         self.table = table
         self.table_row_values = table_row_values
@@ -2518,6 +2519,7 @@ class Agree(ctk.CTkToplevel):
         self.resizable(False, False)
         self.title('')
         self.flag = False
+        self.attributes("-topmost", True)
         self.grab_set()
         self.init_main()
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
