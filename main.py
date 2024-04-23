@@ -17,7 +17,13 @@ class App(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title("База данных")
-        self.geometry(f"{1250}x{573}")
+        window_width = 1250
+        window_height = 573
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
         self.resizable(False, False)
         self.bg_image = ctk.CTkImage(light_image=Image.open('background_image.png'), size=(550, 400))
         self.db = db
@@ -366,7 +372,7 @@ class App(ctk.CTk):
         self.open_bg_logo()
 
         self.window_1 = ctk.CTkFrame(self.page, width=300, height=300)
-        self.window_1.grid(row=0, column=0, rowspan=6, columnspan=2, sticky='nsew')
+        self.window_1.grid(row=0, column=0, rowspan=8, columnspan=2, sticky='nsew')
         self.page.grid_rowconfigure(0, weight=1)
 
         self.logo1 = ctk.CTkLabel(self.window_1, text='Выберите таблицу', anchor=tk.CENTER,
@@ -395,8 +401,17 @@ class App(ctk.CTk):
                                       state=tk.DISABLED)
         self.edit_btn.grid(row=4, column=1, padx=(0, 15), pady=(30, 0), sticky='e')
 
-        # self.delete_btn = ctk.CTkButton(self.window_1, text='Удалить', anchor=tk.W, command=self.open_delete_data)
+        # self.delete_btn = ctk.CTkButton(self.window_1, text='Удалить', anchor=tk.W)
         # self.delete_btn.grid(row=5, column=0, padx=(15, 0), pady=(10, 0), sticky='w')
+        #
+        # self.find_btn = ctk.CTkButton(self.window_1, text='Поиск данных', anchor=tk.W)
+        # self.find_btn.grid(row=6, column=0, padx=(15, 0), pady=(30, 0), sticky='w')
+        #
+        # self.import_btn = ctk.CTkButton(self.window_1, text='Импорт', anchor=tk.W)
+        # self.import_btn.grid(row=7, column=0, padx=(15, 0), pady=(30, 0), sticky='w')
+        #
+        # self.export_btn = ctk.CTkButton(self.window_1, text='Экспорт', anchor=tk.W)
+        # self.export_btn.grid(row=7, column=1, padx=(0, 15), pady=(30, 0), sticky='e')
 
     def is_checkbox_selected(self):
         self.selected = self.checkbox.get()
@@ -481,7 +496,6 @@ class App(ctk.CTk):
                 self.checkbox.deselect()
             if self.bg is None:
                 self.open_bg_logo()
-
 
     def get_checkbox_values(self, table):
         if table == 'Данные по молоку':
@@ -1574,7 +1588,7 @@ class Table(ctk.CTkToplevel):
                     column_names.append(_column_names[i])
             column_names.append('id')
 
-            data_org = self.get_values(column_names, table, indexes=indexes_of_organization)
+            data_org = self.get_values(column_names, table, god, indexes=indexes_of_organization)
 
             del column_names[-1]
 
@@ -1675,7 +1689,7 @@ class Table(ctk.CTkToplevel):
 
             self.show_table(row)
 
-    def get_values(self, column_names, table, god=2022, indexes=None):
+    def get_values(self, column_names, table, god, indexes=None):
         if 'god' in column_names:
             self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
                                       {table}.{column_names[2]} FROM {table} WHERE god = {god} 
@@ -1696,9 +1710,9 @@ class AddData(ctk.CTkToplevel):
     def __init__(self):
         super().__init__()
         self.title('Добавить данные')
-        self.geometry('326x207+200+200')
+        self.geometry('300x300+700+350')
         self.resizable(False, False)
-        self.attributes("-topmost", True)
+        self.transient(app)
         self.db = db
         self.flag = True
         self.protocol("WM_DELETE_WINDOW", self.on_closing)  # при закрытии окна вызываем функцию
@@ -1723,13 +1737,13 @@ class AddData(ctk.CTkToplevel):
 
     def size(self):
         if self.optionmenu.get() in 'Субъекты':
-            self.geometry('326x207')
+            self.geometry('266x207')
         elif self.optionmenu.get() in 'Данные по молоку и коровам':
-            self.geometry('1185x328')
+            self.geometry('1115x286')
         elif self.optionmenu.get() in 'Организации':
-            self.geometry('664x226')
+            self.geometry('606x226')
         else:
-            self.geometry('507x207')
+            self.geometry('446x207')
 
     def make_entry_fields(self, table):
         self.size()
@@ -1746,7 +1760,7 @@ class AddData(ctk.CTkToplevel):
             self.entry1 = ctk.CTkEntry(self.page)
             self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
 
-            self.add_btn = ctk.CTkButton(self.page, text='Добавить', command=self.open_agree)
+            self.add_btn = ctk.CTkButton(self.page, width=80, text='Добавить', command=self.open_agree)
             self.add_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
             self.flag = False
@@ -1769,7 +1783,7 @@ class AddData(ctk.CTkToplevel):
             self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
             self.combobox.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
 
-            self.add_btn = ctk.CTkButton(self.page, text='Добавить', command=self.open_agree)
+            self.add_btn = ctk.CTkButton(self.page, width=80, text='Добавить', command=self.open_agree)
             self.add_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
             self.flag = False
@@ -1792,7 +1806,7 @@ class AddData(ctk.CTkToplevel):
             self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
             self.combobox.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
 
-            self.add_btn = ctk.CTkButton(self.page, text='Добавить', command=self.open_agree)
+            self.add_btn = ctk.CTkButton(self.page, width=80, text='Добавить', command=self.open_agree)
             self.add_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
             self.flag = False
@@ -1822,84 +1836,84 @@ class AddData(ctk.CTkToplevel):
             self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
             self.combobox.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
 
-            self.add_btn = ctk.CTkButton(self.page, text='Добавить', command=self.open_agree)
+            self.add_btn = ctk.CTkButton(self.page, width=80, text='Добавить', command=self.open_agree)
             self.add_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
             self.flag = False
 
         elif table in 'Данные по молоку и коровам':
             self.label1 = ctk.CTkLabel(self.page, text='Год', anchor=tk.S, font=('Arial', 14))
-            self.label1.grid(row=1, column=0, padx=(20, 0), pady=(10, 0))
+            self.label1.grid(row=0, column=0, padx=(20, 0), pady=(10, 0))
 
             self.label2 = ctk.CTkLabel(self.page, text='Среднегодовое поголовье', anchor=tk.CENTER,
                                        font=('Arial', 14), wraplength=140)
-            self.label2.grid(row=0, column=1, padx=(20, 0), pady=(10, 0))
+            self.label2.grid(row=2, column=1, padx=(20, 0), pady=(10, 0))
 
             self.label3 = ctk.CTkLabel(self.page, text='Затраты на молочное стадо', anchor=tk.S,
                                        font=('Arial', 14), wraplength=140)
-            self.label3.grid(row=0, column=2, padx=(20, 0), pady=(10, 0))
+            self.label3.grid(row=2, column=2, padx=(20, 0), pady=(10, 0))
 
             self.label4 = ctk.CTkLabel(self.page, text='Приплод', anchor=tk.S,
                                        font=('Arial', 14), wraplength=140)
-            self.label4.grid(row=0, column=3, padx=(20, 0), pady=(10, 0))
-
-            self.entry1 = ctk.CTkEntry(self.page, width=45)
-            self.entry1.grid(row=2, column=0, padx=(20, 0), pady=(0, 20))
-
-            self.entry2 = ctk.CTkEntry(self.page, width=100)
-            self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(15, 0))
-
-            self.entry3 = ctk.CTkEntry(self.page, width=100)
-            self.entry3.grid(row=1, column=2, padx=(20, 0), pady=(15, 0))
-
-            self.entry4 = ctk.CTkEntry(self.page, width=100)
-            self.entry4.grid(row=1, column=3, padx=(20, 0), pady=(15, 0))
+            self.label4.grid(row=2, column=3, padx=(20, 0), pady=(10, 0))
 
             self.label7 = ctk.CTkLabel(self.page, text='Произведено молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label7.grid(row=2, column=1, padx=(20, 0), pady=(10, 0))
+            self.label7.grid(row=0, column=1, padx=(20, 0), pady=(10, 0))
 
             self.label8 = ctk.CTkLabel(self.page, text='Производственная себестоимость молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label8.grid(row=2, column=2, padx=(20, 0), pady=(10, 0))
+            self.label8.grid(row=0, column=2, padx=(20, 0), pady=(10, 0))
 
             self.label9 = ctk.CTkLabel(self.page, text='Реализовано молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label9.grid(row=2, column=3, padx=(20, 0), pady=(10, 0))
+            self.label9.grid(row=0, column=3, padx=(20, 0), pady=(10, 0))
 
             self.label10 = ctk.CTkLabel(self.page, text='Полная себестоимость реализованного молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label10.grid(row=2, column=4, padx=(20, 0), pady=(10, 0))
+            self.label10.grid(row=0, column=4, padx=(20, 0), pady=(10, 0))
 
             self.label11 = ctk.CTkLabel(self.page, text='Выручка от реализации молока', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label11.grid(row=2, column=5, padx=(20, 0), pady=(10, 0))
+            self.label11.grid(row=0, column=5, padx=(20, 0), pady=(10, 0))
 
             self.label12 = ctk.CTkLabel(self.page, text='Государственная поддержка молочной отрасли', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label12.grid(row=2, column=6, padx=(20, 0), pady=(10, 0))
+            self.label12.grid(row=0, column=6, padx=(20, 0), pady=(10, 0))
 
             self.label13 = ctk.CTkLabel(self.page, text='Организация', anchor=tk.S,
                                        font=('Arial', 14), wraplength=130)
-            self.label13.grid(row=1, column=7, padx=(30, 0), pady=(10, 0))
+            self.label13.grid(row=0, column=7, padx=(20, 0), pady=(10, 0))
+
+            self.entry1 = ctk.CTkEntry(self.page, width=45)
+            self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
 
             self.entry6 = ctk.CTkEntry(self.page, width=100)
-            self.entry6.grid(row=3, column=1, padx=(20, 0), pady=(0, 0))
+            self.entry6.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
 
             self.entry7 = ctk.CTkEntry(self.page, width=100)
-            self.entry7.grid(row=3, column=2, padx=(20, 0), pady=(0, 0))
+            self.entry7.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
 
             self.entry8 = ctk.CTkEntry(self.page, width=100)
-            self.entry8.grid(row=3, column=3, padx=(20, 0), pady=(0, 0))
+            self.entry8.grid(row=1, column=3, padx=(20, 0), pady=(0, 0))
 
             self.entry9 = ctk.CTkEntry(self.page, width=100)
-            self.entry9.grid(row=3, column=4, padx=(20, 0), pady=(0, 0))
+            self.entry9.grid(row=1, column=4, padx=(20, 0), pady=(0, 0))
 
             self.entry10 = ctk.CTkEntry(self.page, width=100)
-            self.entry10.grid(row=3, column=5, padx=(20, 0), pady=(0, 0))
+            self.entry10.grid(row=1, column=5, padx=(20, 0), pady=(0, 0))
 
             self.entry11 = ctk.CTkEntry(self.page, width=100)
-            self.entry11.grid(row=3, column=6, padx=(20, 0), pady=(0, 0))
+            self.entry11.grid(row=1, column=6, padx=(20, 0), pady=(0, 0))
+
+            self.entry2 = ctk.CTkEntry(self.page, width=100)
+            self.entry2.grid(row=3, column=1, padx=(20, 0), pady=(10, 10))
+
+            self.entry3 = ctk.CTkEntry(self.page, width=100)
+            self.entry3.grid(row=3, column=2, padx=(20, 0), pady=(10, 10))
+
+            self.entry4 = ctk.CTkEntry(self.page, width=100)
+            self.entry4.grid(row=3, column=3, padx=(20, 0), pady=(10, 10))
 
             self.db.c.execute(f'''SELECT nazvanie FROM organization''')
             values = self.db.c.fetchall()
@@ -1907,10 +1921,10 @@ class AddData(ctk.CTkToplevel):
                 values[i] = str(*values[i])
 
             self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
-            self.combobox.grid(row=2, column=7, padx=(30, 0), pady=(0, 20))
+            self.combobox.grid(row=1, column=7, padx=(20, 0), pady=(0, 0))
 
-            self.add_btn = ctk.CTkButton(self.page, text='Добавить', command=self.open_agree)
-            self.add_btn.grid(row=4, column=8, padx=(10, 7), pady=(10, 7))
+            self.add_btn = ctk.CTkButton(self.page, width=80, text='Добавить', command=self.open_agree)
+            self.add_btn.grid(row=3, column=8, padx=(10, 7), pady=(10, 7))
 
             self.flag = False
 
@@ -1971,7 +1985,8 @@ class EditData(ctk.CTkToplevel):
         super().__init__()
         self.title('Изменить данные')
         self.resizable(False, False)
-        self.attributes("-topmost", True)
+        self.geometry('300x300+700+350')
+        self.transient(app)
         self.db = db
         self.table = table
         self.table_row_values = table_row_values
@@ -2001,15 +2016,15 @@ class EditData(ctk.CTkToplevel):
 
     def size(self):
         if self.table in 'Субъекты':
-            self.geometry('326x109+200+200')
+            self.geometry('266x110')
         elif self.table in 'Данные по молоку':
-            self.geometry('1185x145+200+200')
+            self.geometry('1123x146')
         elif self.table in 'Данные по коровам':
-            self.geometry('780x129+200+200')
+            self.geometry('720x129+200+200')
         elif self.table in 'Организации':
-            self.geometry('664x129+200+200')
+            self.geometry('606x130')
         else:
-            self.geometry('507x109+200+200')
+            self.geometry('446x110')
 
     def make_entry_fields(self):
         self.size()
@@ -2021,7 +2036,7 @@ class EditData(ctk.CTkToplevel):
             self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
             self.entry1.insert(0, self.table_row_values[1])
 
-            self.edit_btn = ctk.CTkButton(self.page, text='Изменить', command=self.open_agree)
+            self.edit_btn = ctk.CTkButton(self.page, width=80, text='Изменить', command=self.open_agree)
             self.edit_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
         elif self.table in 'Зоны':
@@ -2044,7 +2059,7 @@ class EditData(ctk.CTkToplevel):
             self.combobox.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
             self.combobox.set(self.table_row_values[-1])
 
-            self.edit_btn = ctk.CTkButton(self.page, text='Изменить', command=self.open_agree)
+            self.edit_btn = ctk.CTkButton(self.page, width=80, text='Изменить', command=self.open_agree)
             self.edit_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
         elif self.table in 'Районы':
@@ -2067,7 +2082,7 @@ class EditData(ctk.CTkToplevel):
             self.combobox.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
             self.combobox.set(self.table_row_values[-1])
 
-            self.edit_btn = ctk.CTkButton(self.page, text='Изменить', command=self.open_agree)
+            self.edit_btn = ctk.CTkButton(self.page, width=80, text='Изменить', command=self.open_agree)
             self.edit_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
         elif self.table in 'Организации':
@@ -2098,7 +2113,7 @@ class EditData(ctk.CTkToplevel):
             self.combobox.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
             self.combobox.set(self.table_row_values[-1])
 
-            self.edit_btn = ctk.CTkButton(self.page, text='Изменить', command=self.open_agree)
+            self.edit_btn = ctk.CTkButton(self.page, width=80, text='Изменить', command=self.open_agree)
             self.edit_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
         elif self.table in 'Данные по коровам':
@@ -2146,7 +2161,7 @@ class EditData(ctk.CTkToplevel):
             self.combobox.grid(row=1, column=4, padx=(20, 0), pady=(15, 0))
             self.combobox.set(self.table_row_values[-1])
 
-            self.edit_btn = ctk.CTkButton(self.page, text='Изменить', command=self.open_agree)
+            self.edit_btn = ctk.CTkButton(self.page, width=80, text='Изменить', command=self.open_agree)
             self.edit_btn.grid(row=2, column=8, padx=(20, 7), pady=(10, 7))
 
         elif self.table in 'Данные по молоку':
@@ -2219,7 +2234,7 @@ class EditData(ctk.CTkToplevel):
             self.combobox.grid(row=1, column=7, padx=(20, 0), pady=(0, 0))
             self.combobox.set(self.table_row_values[-1])
 
-            self.edit_btn = ctk.CTkButton(self.page, text='Изменить', command=self.open_agree)
+            self.edit_btn = ctk.CTkButton(self.page, width=80, text='Изменить', command=self.open_agree)
             self.edit_btn.grid(row=2, column=8, padx=(20, 7), pady=(10, 7))
 
     def update_data(self):
@@ -2311,13 +2326,20 @@ class InputValue(ctk.CTkToplevel):
         super().__init__()
         self.title('Параметры запроса')
         self.resizable(False, False)
-        self.attributes("-topmost", True)
+        window_width = 300
+        window_height = 200
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
+        self.transient(app)
         self.app = app
         self.db = db
         self.years = AVAILABLE_YEARS
 
     def init_entry1(self):
-        self.geometry('410x170+200+100')
+        self.geometry('410x170')
         self.logo1 = ctk.CTkLabel(self, text='Среднегодовой удой', font=('Arial', 14), wraplength=110, anchor='s')
         self.logo1.grid(row=0, column=0, padx=(20, 0), pady=(15, 5))
         self.logo2 = ctk.CTkLabel(self, text='Уровень среднегодового удоя', font=('Arial', 14), wraplength=110,
@@ -2365,7 +2387,7 @@ class InputValue(ctk.CTkToplevel):
         self.destroy()
 
     def init_entry2(self):
-        self.geometry('325x170+200+100')
+        self.geometry('325x170')
         self.logo1 = ctk.CTkLabel(self, text='Поголовье молочного стада', font=('Arial', 14), wraplength=110,
                                   anchor='s')
         self.logo1.grid(row=0, column=0, padx=(20, 0), pady=(15, 5))
@@ -2405,7 +2427,7 @@ class InputValue(ctk.CTkToplevel):
         self.destroy()
 
     def init_entry3(self):
-        self.geometry('395x170+200+100')
+        self.geometry('395x170')
         self.logo1 = ctk.CTkLabel(self, text='Среднегодовой удой', font=('Arial', 14), wraplength=110,
                                   anchor='s')
         self.logo1.grid(row=0, column=0, padx=(20, 0), pady=(15, 5))
@@ -2445,7 +2467,7 @@ class InputValue(ctk.CTkToplevel):
         self.destroy()
 
     def init_entry4(self):
-        self.geometry('325x170+200+100')
+        self.geometry('325x170')
         self.logo1 = ctk.CTkLabel(self, text='Поголовье молочного стада', font=('Arial', 14), wraplength=110,
                                   anchor='s')
         self.logo1.grid(row=0, column=0, padx=(20, 0), pady=(15, 5))
@@ -2485,7 +2507,7 @@ class InputValue(ctk.CTkToplevel):
         self.destroy()
 
     def init_entry5(self):
-        self.geometry('312x154+200+100')
+        self.geometry('312x154')
         self.logo1 = ctk.CTkLabel(self, text='Сельскохозяйственные организации', font=('Arial', 14), wraplength=155,
                                   anchor=tk.CENTER)
         self.logo1.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(15, 5))
@@ -2515,11 +2537,17 @@ class InputValue(ctk.CTkToplevel):
 class Agree(ctk.CTkToplevel):
     def __init__(self, callback):
         super().__init__()
-        self.geometry('200x100+500+300')
+        window_width = 200
+        window_height = 100
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
         self.resizable(False, False)
-        self.title('')
+        self.title('Подтверждение')
         self.flag = False
-        self.attributes("-topmost", True)
+        self.transient(app)
         self.grab_set()
         self.init_main()
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
@@ -2556,9 +2584,15 @@ class Agree(ctk.CTkToplevel):
 class Error(ctk.CTkToplevel, Exception):
     def __init__(self, text):
         super().__init__()
-        self.geometry('220x100+500+300')
+        window_width = 220
+        window_height = 100
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
         self.resizable(False, False)
-        self.attributes('-topmost', True)
+        self.transient(app)
         self.grab_set()
         self.title('Ошибка')
         self.text = text
