@@ -1,3 +1,4 @@
+import statistics
 import tkinter as tk
 from tkinter import ttk
 from tkinter import filedialog
@@ -31,7 +32,8 @@ class App(ctk.CTk):
         self.init_main()
 
     def init_main(self):
-        self.grid_columnconfigure(4, weight=1)
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
         self.toolbar = ctk.CTkFrame(self, width=50, height=50, corner_radius=0)
         self.toolbar.grid(row=0, column=0, columnspan=5, sticky='ew')
         self.toolbar.grid_columnconfigure(0, weight=1)
@@ -61,265 +63,8 @@ class App(ctk.CTk):
             self.make_about_interface()
 
     def make_main_interface(self):
-        column_names = []
-        _column_names = []
-        for table in VALUES_CB:
-            self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
-            column_names.extend([i[1] for i in self.db.c.fetchall()])
-
-        _column_names = column_names.copy()
-        column_idx = 1
-        for column in _column_names:
-            if column in 'id' or column in 'god' or 'id_' in column:
-                column_names.remove(column)
-            if column in 'nazvanie':
-                idx = column_names.index(column)
-                column_names[idx] = column + str(column_idx)
-                column_idx += 1
-        column_names.insert(0, 'god')
-        column_names.extend(VALUES_CB_CALCULATE[:5])
-
         self.page = ctk.CTkFrame(self)
-        self.page.grid(row=1, rowspan=2, columnspan=5, sticky='nsew')
-
-        self.tree = ttk.Treeview(self.page, columns=column_names,
-                                 height=45, show='headings')
-
-        self.tree.tag_configure('table', background="#ededed")
-        self.tree.tag_configure('table1', background="white")
-
-        for i in range(len(column_names)):
-            if column_names[i] in 'god':
-                self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
-                                  command=lambda c=column_names[i]: self.sort_tree_column(c, False))
-                self.tree.column(column_names[i], width=40, anchor=tk.W)
-                continue
-            self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
-                              command=lambda c=column_names[i]: self.sort_tree_column(c, False))
-            self.tree.column(column_names[i], width=200, anchor=tk.CENTER)
-
-        ysb = ttk.Scrollbar(self.page, orient=tk.VERTICAL, command=self.tree.yview)
-        xsb = ttk.Scrollbar(self.page, orient=tk.HORIZONTAL, command=self.tree.xview)
-        self.tree.configure(yscrollcommand=ysb.set, xscrollcommand=xsb.set)
-        self.tree.grid(row=0, column=0, sticky='nsew')
-        ysb.grid(row=0, column=1, sticky=tk.N + tk.S)
-        xsb.grid(row=1, column=0, sticky=tk.W + tk.E)
-        self.grid_rowconfigure(1, weight=1)
-        self.page.grid_rowconfigure(0, weight=1)
-        self.page.grid_columnconfigure(0, weight=1)
-        self.tree.grid_rowconfigure(0, weight=1)
-        self.tree.grid_columnconfigure(0, weight=1)
-
-        if self.row is None:
-            self.db.c.execute(f'''
-    SELECT cow.god, subject.nazvanie, zona.nazvanie, raion.nazvanie, organization.nazvanie, 
-    organization.ploshad_selskoxozyastvennih_ugodiy,
-    milk.proizvedeno_moloka, milk.proizvodstvennaya_sebestoimost_moloka, milk.realizovano_moloka,
-    milk.polnaya_sebestoimost_realizovanogo_moloka, milk.virychka_ot_realizacii_moloka, 
-    milk.gosudarstvennaya_podderska_molochnoy_otrasli, cow.srednegodovoe_pogolovie, cow.zatrati_na_molochnoe_stado, 
-    cow.priplod 
-    FROM subject 
-    join zona on subject.id = zona.id_subject 
-    join raion on zona.id = raion.id_zona
-    join organization on raion.id = organization.id_raion
-    join milk on milk.id_organization = organization.id
-    join cow on cow.id_organization = organization.id
-    WHERE cow.god = milk.god AND cow.god = 2022''')
-            row1 = tuple([i for i in self.db.c.fetchall()])
-            row2 = []
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'proizvedeno_moloka':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values_for_main(column_names, table)
-
-            table = 'cow'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'srednegodovoe_pogolovie':
-                    column_names.append(_column_names[i])
-
-            data_cow = self.get_values_for_main(column_names, table)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round(data_milk[i][0] * 100 / data_cow[i][0], 2)
-                    result.append(calc)
-                except ZeroDivisionError:
-                    result.append(0)
-                else:
-                    pass
-
-            row2.append(tuple(result.copy()))
-
-            table = 'cow'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'priplod':
-                    column_names.append(_column_names[i])
-
-            data_cow = self.get_values_for_main(column_names, table)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'srednegodovoe_pogolovie':
-                    column_names.append(_column_names[i])
-
-            data_cow2 = self.get_values_for_main(column_names, table)
-
-            result = []
-            for i in range(len(data_cow)):
-                try:
-                    calc = round(data_cow[i][0] / data_cow2[i][0] * 100, 2)
-                    result.append(calc)
-                except ZeroDivisionError:
-                    result.append(0)
-                else:
-                    pass
-
-            row2.append(tuple(result.copy()))
-
-            table = 'cow'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'zatrati_na_molochnoe_stado':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values_for_main(column_names, table)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'srednegodovoe_pogolovie':
-                    column_names.append(_column_names[i])
-
-            data_cow2 = self.get_values_for_main(column_names, table)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round(data_milk[i][0] / data_cow2[i][0], 2)
-                    result.append(calc)
-                except ZeroDivisionError:
-                    result.append(0)
-                else:
-                    pass
-
-            row2.append(tuple(result.copy()))
-
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'polnaya_sebestoimost_realizovanogo_moloka':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values_for_main(column_names, table)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'virychka_ot_realizacii_moloka':
-                    column_names.append(_column_names[i])
-
-            data_milk2 = self.get_values_for_main(column_names, table)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'realizovano_moloka':
-                    column_names.append(_column_names[i])
-
-            data_milk3 = self.get_values_for_main(column_names, table)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round(
-                        (data_milk2[i][0] / data_milk3[i][0] * 1000) - (data_milk[i][0] / data_milk3[i][0] * 1000), 2)
-                    result.append(calc)
-                except ZeroDivisionError:
-                    result.append(0)
-                else:
-                    pass
-
-            row2.append(tuple(result.copy()))
-
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'realizovano_moloka':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values_for_main(column_names, table)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'proizvedeno_moloka':
-                    column_names.append(_column_names[i])
-
-            data_milk2 = self.get_values_for_main(column_names, table)
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = int(data_milk[i][0] / data_milk2[i][0] * 100)
-                    result.append(calc)
-                except ZeroDivisionError:
-                    result.append(0)
-                else:
-                    pass
-
-            row2.append(tuple(result.copy()))
-            row1 = list(row1)
-            for i in range(len(row1)):
-                row1[i] = list(row1[i])
-                for j in range(len(row2)):
-                    row1[i].append(row2[j][i])
-                row1[i] = tuple(row1[i])
-
-            self.row = row1.copy()
-            flag = True
-            for r in self.row:
-                if flag:
-                    self.tree.insert('', tk.END, values=r, tags='table')
-                    flag = False
-                else:
-                    self.tree.insert('', tk.END, values=r)
-                    flag = True
-        else:
-            flag = True
-            for r in self.row:
-                if flag:
-                    self.tree.insert('', tk.END, values=r, tags='table')
-                    flag = False
-                else:
-                    self.tree.insert('', tk.END, values=r)
-                    flag = True
-
-    def get_values_for_main(self, column_names, table):
-        self.db.c.execute(f'''SELECT {table}.{column_names[0]} FROM {table} ORDER BY id_organization''')
-        return self.db.c.fetchall()
+        self.page.grid(row=1, column=0, rowspan=1, columnspan=5, padx=30, pady=30, sticky='nsew')
 
     def sort_tree_column(self, column, reverse):
         items = self.tree.get_children('')
@@ -409,10 +154,13 @@ class App(ctk.CTk):
         #
         # self.import_btn = ctk.CTkButton(self.window_1, text='Импорт', anchor=tk.W)
         # self.import_btn.grid(row=7, column=0, padx=(15, 0), pady=(30, 0), sticky='w')
-        #
         self.export_btn = ctk.CTkButton(self.window_1, text='Экспорт', anchor=tk.W, state=tk.DISABLED,
                                         command=lambda: self.export_to_excel(self.table.split('\n'), self.tree))
         self.export_btn.grid(row=7, column=0, padx=(15, 0), pady=(30, 0), sticky='w')
+        self.export_selected_btn = ctk.CTkButton(self.window_1, text='Экспорт выбранного', anchor=tk.W, state=tk.DISABLED,
+                                                command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                selection=self.tree.selection()))
+        self.export_selected_btn.grid(row=7, column=1, padx=(0, 15), pady=(30, 0), sticky='e')
 
     def delete_data(self):
         pass
@@ -529,7 +277,6 @@ class App(ctk.CTk):
                 self.tree.grid_remove()
         self.tree = ttk.Treeview(self.page, columns=column_names,
                                  height=60, show='headings')
-
         self.tree.tag_configure('table', background="#ededed")
         self.tree.tag_configure('table1', background="white")
 
@@ -543,27 +290,27 @@ class App(ctk.CTk):
                               command=lambda c=column_names[i]: self.sort_tree_column(c, False))
             self.tree.column(column_names[i], width=200, anchor=tk.CENTER)
 
-
         self.ysb = ttk.Scrollbar(self.page, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=self.ysb.set)
         self.tree.grid(row=0, column=3, padx=(10, 0), sticky='nsew')
         self.ysb.grid(row=0, column=4, sticky=tk.N + tk.S)
 
-        if self.segments_btn.get() == 'Таблицы':
-            self.tree.bind('<<TreeviewSelect>>', self.on_treeview_select)
+        self.tree.bind('<<TreeviewSelect>>', self.on_treeview_select)
 
     def on_treeview_select(self, event):
         self.item = self.tree.focus()
         self.last_choice = self.table
         self.table_row_values = self.tree.item(self.item, 'values')
-        if self.last_choice not in 'Субъекты':
-            self.fk = self.table_row_values[-1]
-        else:
-            self.fk = None
-        if self.last_choice not in VALUES_CB_CALCULATE:
-            self.edit_btn.configure(state=tk.NORMAL)
-        else:
-            self.edit_btn.configure(state=tk.DISABLED)
+        self.export_selected_btn.configure(state=tk.NORMAL)
+        if self.segments_btn.get() == 'Таблицы':
+            if self.last_choice not in 'Субъекты':
+                self.fk = self.table_row_values[-1]
+            else:
+                self.fk = None
+            if self.last_choice not in VALUES_CB_CALCULATE:
+                self.edit_btn.configure(state=tk.NORMAL)
+            else:
+                self.edit_btn.configure(state=tk.DISABLED)
 
     def change_foreign_key(self, lst, table): # замена внешних ключей
         if table != 'Субъекты':
@@ -773,7 +520,7 @@ class App(ctk.CTk):
             result = []
             for i in range(len(data_milk)):
                 try:
-                    calc = int(data_milk[i][1] / data_milk2[i][1] * 100)
+                    calc = round(data_milk[i][1] / data_milk2[i][1] * 100, 2)
                     result.append((data_milk[i][0], calc, data_milk[i][2]))
                 except ZeroDivisionError:
                     result.append((data_milk[i][0], 0, data_milk[i][2]))
@@ -898,7 +645,46 @@ class App(ctk.CTk):
             result = []
             for i in range(len(data_milk)):
                 try:
-                    calc = round((data_milk[i][1] - data_milk2[i][1]) / data_milk2[i][1] * 100, 1)
+                    calc = round((data_milk[i][1] - data_milk2[i][1]) / data_milk2[i][1] * 100, 2)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            row = self.change_foreign_key(result, table)
+            if self.segments_btn.get() == 'Таблицы':
+                self.show_table(row)
+            else:
+                return row
+
+        elif column_name in VALUES_CB_CALCULATE[8]:
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table, god)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godrealizovano_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk2 = self.get_values(column_names, table, god)
+
+            result = []
+            for i in range(len(data_milk)):
+                try:
+                    calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 1)
                     result.append((data_milk[i][0], calc, data_milk[i][2]))
                 except ZeroDivisionError:
                     result.append((data_milk[i][0], 0, data_milk[i][2]))
@@ -944,6 +730,7 @@ class App(ctk.CTk):
         self.close_btn.configure(state=tk.DISABLED)
         self.edit_btn.configure(state=tk.DISABLED)
         self.export_btn.configure(state=tk.DISABLED)
+        self.export_selected_btn.configure(state=tk.DISABLED)
         self.tree.grid_remove()
         self.tree = None
         self.ysb.grid_remove()
@@ -951,6 +738,7 @@ class App(ctk.CTk):
             self.open_bg_logo()
 
     def open_table(self):
+        self.export_selected_btn.configure(state=tk.DISABLED)
         table = self.optionmenu1.get()
         values = self.get_checkbox_values(table)
         if values is None:
@@ -1054,6 +842,7 @@ class App(ctk.CTk):
 
     def execute_btn1(self, condition, symbol, avg, year):
         self.bg.destroy()
+        self.table = self.btn1.cget('text')
         data = self.make_calculations(VALUES_CB_CALCULATE[0], year)
         numbers_from_data = [data[i][1] for i in range(len(data))]
         if avg == 'Среднее значение':
@@ -1070,13 +859,19 @@ class App(ctk.CTk):
         textbox.insert('0.0', f'Результаты:\n\nОбщее количество организаций: {len(numbers_from_data)}\n'
                               f'Условие: {symbol}{avg}\n'
                               f'Итоговое количество организаций: {len(data)}')
-        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
+        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт', anchor=tk.W,
                                   command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'), self.tree))
-        export_btn.grid(row=0, column=0, sticky='es')
+        export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
+        self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
+                                                 state=tk.DISABLED,
+                                                 command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                                                      selection=self.tree.selection()))
+        self.export_selected_btn.grid(row=1, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn2(self, condition, symbol, condition_number, year):
         self.bg.destroy()
+        self.table = self.btn2.cget('text')
         data = self.make_calculations(VALUES_CB_CALCULATE[5], year) # поголовье на 100 га
         numbers_from_data = [data[i][1] for i in range(len(data))]
         for i in range(len(numbers_from_data) - 1, -1, -1):
@@ -1090,13 +885,19 @@ class App(ctk.CTk):
                        f'Результаты:\n\nОбщее количество организаций: {len(numbers_from_data)}\n'
                        f'Поголовье молочного стада на 100 га: {symbol} {condition_number}\n'
                        f'Итоговое количество организаций: {len(data)}')
-        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
+        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт', anchor=tk.W,
                                   command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'), self.tree))
-        export_btn.grid(row=0, column=0, sticky='es')
+        export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
+        self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
+                                                 state=tk.DISABLED,
+                                                 command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                                                      selection=self.tree.selection()))
+        self.export_selected_btn.grid(row=1, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn3(self, condition, symbol, condition_number, year):
         self.bg.destroy()
+        self.table = self.btn3.cget('text')
         data2 = self.make_calculations(VALUES_CB_CALCULATE[0], year) # удой
         data1 = self.make_calculations(VALUES_CB_CALCULATE[6], year) # произведено молока
         for i in range(len(data2) - 1, -1, -1):
@@ -1105,6 +906,7 @@ class App(ctk.CTk):
         self.show_table(data1)
 
         numbers_from_data = [data1[i][1] for i in range(len(data1))]
+
         avg = round(mean(numbers_from_data), 2)
 
         textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
@@ -1114,13 +916,20 @@ class App(ctk.CTk):
                        f'Среднегодовой удой: {symbol} {condition_number}\n'
                        f'Среднее значение производственной себестоимости: {avg}\n'
                        f'Итоговое количество организаций: {len(data1)}')
-        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
-                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'), self.tree))
-        export_btn.grid(row=0, column=0, sticky='es')
+        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт', anchor=tk.W,
+                                   command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'),
+                                                                        self.tree))
+        export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
+        self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
+                                            state=tk.DISABLED,
+                                            command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                                                 selection=self.tree.selection()))
+        self.export_selected_btn.grid(row=1, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn4(self, condition, symbol, condition_number, year):
         self.bg.destroy()
+        self.table = self.btn4.cget('text')
         data2 = self.make_calculations(VALUES_CB_CALCULATE[5], year)
         data1 = self.make_calculations(VALUES_CB_CALCULATE[0], year)
         for i in range(len(data1) - 1, -1, -1):
@@ -1134,13 +943,20 @@ class App(ctk.CTk):
                        f'Результаты:\n\nОбщее количество организаций: {len(data2)}\n'
                        f'Поголовье молочного стада на 100 га: {symbol} {condition_number}\n'
                        f'Итоговое количество организаций: {len(data1)}')
-        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
-                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'), self.tree))
-        export_btn.grid(row=0, column=0, sticky='es')
+        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт', anchor=tk.W,
+                                   command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'),
+                                                                        self.tree))
+        export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
+        self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
+                                            state=tk.DISABLED,
+                                            command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                                                 selection=self.tree.selection()))
+        self.export_selected_btn.grid(row=1, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         textbox.configure(state=tk.DISABLED)
 
     def execute_btn5(self, condition, symbol, year):
         self.bg.destroy()
+        self.table = self.btn5.cget('text')
         data2 = self.make_calculations(VALUES_CB_CALCULATE[3], year)
         data1 = self.make_calculations(VALUES_CB_CALCULATE[7], year)
         for i in range(len(data2) - 1, -1, -1):
@@ -1156,12 +972,19 @@ class App(ctk.CTk):
                        f'Количество нерентабельных организаций: {len(data2) - (len(data2) - len(data1))}\n'
                        f'Доля {symbol} организаций: {round(len(data1) / len(data2), 3) * 100}%\n'
                        f'Итоговое количество организаций: {len(data1)}')
-        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт',
-                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'), self.tree))
-        export_btn.grid(row=0, column=0, sticky='es')
+        export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт', anchor=tk.W,
+                                   command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'),
+                                                                        self.tree))
+        export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
+        self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
+                                            state=tk.DISABLED,
+                                            command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                                                 selection=self.tree.selection()))
+        self.export_selected_btn.grid(row=1, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         textbox.configure(state=tk.DISABLED)
-    
-    def export_to_excel(self, text, tree):
+
+    @staticmethod
+    def export_to_excel(text, tree, selection=None):
         try:
             file_path = filedialog.asksaveasfilename(defaultextension=".xlsx",
                                                      filetypes=[("Книга Excel", "*.xlsx"), ("All files", "*.*")],
@@ -1182,10 +1005,26 @@ class App(ctk.CTk):
 
                 columns = [CONSTANTS[i] for i in tree['columns']]
                 ws.append(columns)
-
-                for item in tree.get_children():
-                    values = tree.item(item)['values']
-                    ws.append(values)
+                if selection is None:
+                    for item in tree.get_children():
+                        values = tree.item(item)['values']
+                        for j in range(len(values)):
+                            if not str(values[j]).isdigit():
+                                if '.' in values[j]:
+                                    ind = values[j].index('.')
+                                    number = values[j][:ind] + ',' + values[j][ind + 1:]
+                                    values[j] = number
+                        ws.append(values)
+                else:
+                    for item in selection:
+                        values = tree.item(item)['values']
+                        for j in range(len(values)):
+                            if not str(values[j]).isdigit():
+                                if '.' in values[j]:
+                                    ind = values[j].index('.')
+                                    number = values[j][:ind] + ',' + values[j][ind + 1:]
+                                    values[j] = number
+                        ws.append(values)
 
                 for i in range(1, len(columns)):
                     ws.column_dimensions[ALPHABET_FOR_EXCEL[i]].width = 40
@@ -1279,8 +1118,8 @@ class Table(ctk.CTkToplevel):
 
         ysb = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=ysb.set)
-        self.tree.grid(row=1, column=0, sticky=tk.W)
-        ysb.grid(row=1, column=1, sticky=tk.N + tk.S)
+        self.tree.grid(row=1, column=0, columnspan=2, sticky=tk.W)
+        ysb.grid(row=1, column=2, sticky=tk.N + tk.S)
         self.rowconfigure(1, weight=1)
         self.columnconfigure(1, weight=1)
 
@@ -1290,8 +1129,16 @@ class Table(ctk.CTkToplevel):
                                         fg_color='lightgrey', text_color='black', hover_color='#b0b0b0',
                                         command=lambda: self.app.export_to_excel(self.table.split('\n'), self.tree))
         self.export_btn.grid(row=0, column=0, sticky='w')
+        self.export_selection_btn = ctk.CTkButton(self, width=60, height=20, text='Экспорт выбранного', corner_radius=0,
+                                                anchor=tk.W, fg_color='lightgrey', text_color='black',
+                                                hover_color='#b0b0b0', state=tk.DISABLED, text_color_disabled='#545454',
+                                                command=lambda: self.app.export_to_excel(self.table.split('\n'),
+                                                                                       self.tree,
+                                                                                       selection=self.tree.selection()))
+        self.export_selection_btn.grid(row=0, column=1, sticky='w')
 
     def on_treeview_select(self, event):
+        self.export_selection_btn.configure(state=tk.NORMAL)
         self.app.item = self.tree.focus()
         self.app.last_choice = self.table
         self.app.table_row_values = self.tree.item(self.app.item, 'values')
@@ -1559,7 +1406,7 @@ class Table(ctk.CTkToplevel):
             result = []
             for i in range(len(data_milk)):
                 try:
-                    calc = int(data_milk[i][1] / data_milk2[i][1] * 100)
+                    calc = round(data_milk[i][1] / data_milk2[i][1] * 100, 2)
                     result.append((data_milk[i][0], calc, data_milk[i][2]))
                 except ZeroDivisionError:
                     result.append((data_milk[i][0], 0, data_milk[i][2]))
@@ -1684,7 +1531,46 @@ class Table(ctk.CTkToplevel):
             result = []
             for i in range(len(data_milk)):
                 try:
-                    calc = round((data_milk[i][1] - data_milk2[i][1]) / data_milk2[i][1] * 100, 1)
+                    calc = round((data_milk[i][1] - data_milk2[i][1]) / data_milk2[i][1] * 100, 2)
+                    result.append((data_milk[i][0], calc, data_milk[i][2]))
+                except ZeroDivisionError:
+                    result.append((data_milk[i][0], 0, data_milk[i][2]))
+                else:
+                    pass
+
+            column_names[1] = column_name
+
+            self.make_tree(column_names)
+            row = self.change_foreign_key(result, table)
+
+            self.size(len(column_names), len(row))
+
+            self.show_table(row)
+
+        elif column_name in VALUES_CB_CALCULATE[8]:
+            table = 'milk'
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk = self.get_values(column_names, table, god)
+
+            self.db.c.execute(f'''PRAGMA table_info({table})''')
+            column_names = []
+            _column_names = [i[1] for i in self.db.c.fetchall()]
+            for i in range(len(_column_names)):
+                if _column_names[i] in 'godrealizovano_molokaid_organization':
+                    column_names.append(_column_names[i])
+
+            data_milk2 = self.get_values(column_names, table, god)
+
+            result = []
+            for i in range(len(data_milk)):
+                try:
+                    calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 1)
                     result.append((data_milk[i][0], calc, data_milk[i][2]))
                 except ZeroDivisionError:
                     result.append((data_milk[i][0], 0, data_milk[i][2]))
@@ -2368,15 +2254,15 @@ class InputValue(ctk.CTkToplevel):
                     pass
         if self.combobox1.get() == '':
             raise Error('Заполнены не все поля')
-        elif self.combobox.get() in '>':
-            self.app.execute_btn1(lambda x, y: x > y, '>', self.combobox1.get(), int(self.combobox2.get()))
-        elif self.combobox.get() in '>=':
+        elif '>=' in self.combobox.get():
             self.app.execute_btn1(lambda x, y: x >= y, '>=', self.combobox1.get(), int(self.combobox2.get()))
-        elif self.combobox.get() in '<':
-            self.app.execute_btn1(lambda x, y: x < y, '<', self.combobox1.get(), int(self.combobox2.get()))
-        elif self.combobox.get() in '<=':
+        elif '<=' in self.combobox.get():
             self.app.execute_btn1(lambda x, y: x <= y, '<=', self.combobox1.get(), int(self.combobox2.get()))
-        elif self.combobox.get() in '=':
+        elif '<' in self.combobox.get():
+            self.app.execute_btn1(lambda x, y: x < y, '<', self.combobox1.get(), int(self.combobox2.get()))
+        elif '>' in self.combobox.get():
+            self.app.execute_btn1(lambda x, y: x > y, '>', self.combobox1.get(), int(self.combobox2.get()))
+        elif '=' in self.combobox.get():
             self.app.execute_btn1(lambda x, y: x == y, '=', self.combobox1.get(), int(self.combobox2.get()))
         self.destroy()
 
@@ -2408,15 +2294,15 @@ class InputValue(ctk.CTkToplevel):
             return
         elif self.entry.get() == '':
             raise Error('Заполнены не все поля')
-        elif self.combobox.get() in '>':
-            self.app.execute_btn2(lambda x, y: x > y, '>', int(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '>=':
+        elif '>=' in self.combobox.get():
             self.app.execute_btn2(lambda x, y: x >= y, '>=', int(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '<':
-            self.app.execute_btn2(lambda x, y: x < y, '<', int(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '<=':
+        elif '<=' in self.combobox.get():
             self.app.execute_btn2(lambda x, y: x <= y, '<=', int(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '=':
+        elif '<' in self.combobox.get():
+            self.app.execute_btn2(lambda x, y: x < y, '<', int(self.entry.get()), int(self.combobox2.get()))
+        elif '>' in self.combobox.get():
+            self.app.execute_btn2(lambda x, y: x > y, '>', int(self.entry.get()), int(self.combobox2.get()))
+        elif '=' in self.combobox.get():
             self.app.execute_btn2(lambda x, y: x == y, '=', int(self.entry.get()), int(self.combobox2.get()))
         self.destroy()
 
@@ -2448,15 +2334,15 @@ class InputValue(ctk.CTkToplevel):
             return
         elif self.entry.get() == '':
             raise Error('Заполнены не все поля')
-        elif self.combobox.get() in '>':
-            self.app.execute_btn3(lambda x, y: x > y, '>', float(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '>=':
-            self.app.execute_btn3(lambda x, y: x >= y, '>=', float(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '<':
-            self.app.execute_btn3(lambda x, y: x < y, '<', float(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '<=':
+        elif '<=' in self.combobox.get():
             self.app.execute_btn3(lambda x, y: x <= y, '<=', float(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '=':
+        elif '>=' in self.combobox.get():
+            self.app.execute_btn3(lambda x, y: x >= y, '>=', float(self.entry.get()), int(self.combobox2.get()))
+        elif '<' in self.combobox.get():
+            self.app.execute_btn3(lambda x, y: x < y, '<', float(self.entry.get()), int(self.combobox2.get()))
+        elif '>' in self.combobox.get():
+            self.app.execute_btn3(lambda x, y: x > y, '>', float(self.entry.get()), int(self.combobox2.get()))
+        elif '=' in self.combobox.get():
             self.app.execute_btn3(lambda x, y: x == y, '=', float(self.entry.get()), int(self.combobox2.get()))
         self.destroy()
 
@@ -2488,15 +2374,15 @@ class InputValue(ctk.CTkToplevel):
             return
         elif self.entry.get() == '':
             raise Error('Заполнены не все поля')
-        elif self.combobox.get() in '>':
-            self.app.execute_btn4(lambda x, y: x > y, '>', int(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '>=':
+        elif '>=' in self.combobox.get():
             self.app.execute_btn4(lambda x, y: x >= y, '>=', int(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '<':
-            self.app.execute_btn4(lambda x, y: x < y, '<', int(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '<=':
+        elif '<=' in self.combobox.get():
             self.app.execute_btn4(lambda x, y: x <= y, '<=', int(self.entry.get()), int(self.combobox2.get()))
-        elif self.combobox.get() in '=':
+        elif '<' in self.combobox.get():
+            self.app.execute_btn4(lambda x, y: x < y, '<', int(self.entry.get()), int(self.combobox2.get()))
+        elif '>' in self.combobox.get():
+            self.app.execute_btn4(lambda x, y: x > y, '>', int(self.entry.get()), int(self.combobox2.get()))
+        elif '=' in self.combobox.get():
             self.app.execute_btn4(lambda x, y: x == y, '=', int(self.entry.get()), int(self.combobox2.get()))
         self.destroy()
 
