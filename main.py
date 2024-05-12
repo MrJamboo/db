@@ -1,4 +1,3 @@
-import statistics
 import tkinter as tk
 from tkinter import ttk
 from tkinter import filedialog
@@ -9,6 +8,8 @@ import sqlite3
 from config import *
 from statistics import mean
 from PIL import Image
+import analytic
+import math
 
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
@@ -110,7 +111,6 @@ class App(ctk.CTk):
         self.item = None
         self.last_choice = None
         self.table_row_values = None
-        self.fk = None
 
         self.page = ctk.CTkFrame(self, fg_color='#ebebeb') #ebebeb
         self.page.grid(row=1, column=0, rowspan=11, columnspan=5, padx=30, pady=30, sticky='nsew')
@@ -146,9 +146,10 @@ class App(ctk.CTk):
                                       state=tk.DISABLED)
         self.edit_btn.grid(row=4, column=1, padx=(0, 15), pady=(30, 0), sticky='e')
 
-        # self.delete_btn = ctk.CTkButton(self.window_1, text='Удалить', anchor=tk.W)
-        # self.delete_btn.grid(row=5, column=0, padx=(15, 0), pady=(10, 0), sticky='w')
-        #
+        self.delete_btn = ctk.CTkButton(self.window_1, text='Удалить', anchor=tk.W, command=self.open_delete_data,
+                                        state=tk.DISABLED)
+        self.delete_btn.grid(row=5, column=0, padx=(15, 0), pady=(10, 0), sticky='w')
+
         # self.find_btn = ctk.CTkButton(self.window_1, text='Поиск данных', anchor=tk.W)
         # self.find_btn.grid(row=6, column=0, padx=(15, 0), pady=(30, 0), sticky='w')
         #
@@ -303,13 +304,11 @@ class App(ctk.CTk):
         self.table_row_values = self.tree.item(self.item, 'values')
         self.export_selected_btn.configure(state=tk.NORMAL)
         if self.segments_btn.get() == 'Таблицы':
-            if self.last_choice not in 'Субъекты':
-                self.fk = self.table_row_values[-1]
-            else:
-                self.fk = None
             if self.last_choice not in VALUES_CB_CALCULATE:
+                self.delete_btn.configure(state=tk.NORMAL)
                 self.edit_btn.configure(state=tk.NORMAL)
             else:
+                self.delete_btn.configure(state=tk.DISABLED)
                 self.edit_btn.configure(state=tk.DISABLED)
 
     def change_foreign_key(self, lst, table): # замена внешних ключей
@@ -330,6 +329,7 @@ class App(ctk.CTk):
     def make_calculations(self, column_name, god=2022):
         if self.segments_btn.get() == 'Таблицы':
             self.edit_btn.configure(state=tk.DISABLED)
+            self.delete_btn.configure(state=tk.DISABLED)
             self.table = column_name
         if column_name in VALUES_CB_CALCULATE[0]:
             table = 'milk'
@@ -364,12 +364,8 @@ class App(ctk.CTk):
 
             column_names[1] = column_name
 
-            self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
-            if self.segments_btn.get() == 'Таблицы':
-                self.show_table(row)
-            else:
-                return row
+            return column_names, row
 
         elif column_name in VALUES_CB_CALCULATE[1]:
             table = 'cow'
@@ -403,12 +399,8 @@ class App(ctk.CTk):
 
             column_names[1] = column_name
 
-            self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
-            if self.segments_btn.get() == 'Таблицы':
-                self.show_table(row)
-            else:
-                return row
+            return column_names, row
 
         elif column_name in VALUES_CB_CALCULATE[2]:
             table = 'cow'
@@ -442,12 +434,8 @@ class App(ctk.CTk):
 
             column_names[1] = column_name
 
-            self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
-            if self.segments_btn.get() == 'Таблицы':
-                self.show_table(row)
-            else:
-                return row
+            return column_names, row
 
         elif column_name in VALUES_CB_CALCULATE[3]:
             table = 'milk'
@@ -490,12 +478,8 @@ class App(ctk.CTk):
 
             column_names[1] = column_name
 
-            self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
-            if self.segments_btn.get() == 'Таблицы':
-                self.show_table(row)
-            else:
-                return row
+            return column_names, row
 
         elif column_name in VALUES_CB_CALCULATE[4]:
             table = 'milk'
@@ -529,12 +513,8 @@ class App(ctk.CTk):
 
             column_names[1] = column_name
 
-            self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
-            if self.segments_btn.get() == 'Таблицы':
-                self.show_table(row)
-            else:
-                return row
+            return column_names, row
 
         elif column_name in VALUES_CB_CALCULATE[5]:
             table = 'cow'
@@ -577,11 +557,7 @@ class App(ctk.CTk):
             column_names[0] = 'god'
             column_names[1] = column_name
 
-            self.make_tree(column_names)
-            if self.segments_btn.get() == 'Таблицы':
-                self.show_table(result)
-            else:
-                return result
+            return column_names, result
 
         elif column_name in VALUES_CB_CALCULATE[6]:
             table = 'milk'
@@ -615,12 +591,8 @@ class App(ctk.CTk):
 
             column_names[1] = column_name
 
-            self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
-            if self.segments_btn.get() == 'Таблицы':
-                self.show_table(row)
-            else:
-                return row
+            return column_names, row
 
         elif column_name in VALUES_CB_CALCULATE[7]:
             table = 'milk'
@@ -654,12 +626,8 @@ class App(ctk.CTk):
 
             column_names[1] = column_name
 
-            self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
-            if self.segments_btn.get() == 'Таблицы':
-                self.show_table(row)
-            else:
-                return row
+            return column_names, row
 
         elif column_name in VALUES_CB_CALCULATE[8]:
             table = 'milk'
@@ -693,12 +661,8 @@ class App(ctk.CTk):
 
             column_names[1] = column_name
 
-            self.make_tree(column_names)
             row = self.change_foreign_key(result, table)
-            if self.segments_btn.get() == 'Таблицы':
-                self.show_table(row)
-            else:
-                return row
+            return column_names, row
 
     def get_values(self, column_names, table, god=2022, indexes=None):
         if 'god' in column_names:
@@ -729,6 +693,7 @@ class App(ctk.CTk):
     def close_table(self): # для таблицы внутри главного окна
         self.close_btn.configure(state=tk.DISABLED)
         self.edit_btn.configure(state=tk.DISABLED)
+        self.delete_btn.configure(state=tk.DISABLED)
         self.export_btn.configure(state=tk.DISABLED)
         self.export_selected_btn.configure(state=tk.DISABLED)
         self.tree.grid_remove()
@@ -755,8 +720,8 @@ class App(ctk.CTk):
                     self.table = table
                     self.last_choice = None
                     self.table_row_values = None
-                    self.fk = None
                     self.edit_btn.configure(state=tk.DISABLED)
+                    self.delete_btn.configure(state=tk.DISABLED)
                     self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
                     column_names = tuple([i[1] for i in self.db.c.fetchall()])
                     self.make_tree(column_names)
@@ -767,7 +732,12 @@ class App(ctk.CTk):
                     if self.tree is not None:
                         self.tree.grid_remove()
                         self.ysb.grid_remove()
-                    self.make_calculations(table)
+                    if self.segments_btn.get() == 'Таблицы':
+                        self.edit_btn.configure(state=tk.DISABLED)
+                        self.delete_btn.configure(state=tk.DISABLED)
+                    calc_data = self.make_calculations(table)
+                    self.make_tree(calc_data[0])
+                    self.show_table(calc_data[1])
             else:
                 if table not in OPENED_TOPLEVEL_WINDOW: # проверка, открыто ли окно, если нет, то открываем
                     self.toplevel_window = Table(table, values)
@@ -793,11 +763,14 @@ class App(ctk.CTk):
 
     def open_edit_data(self):
         if 'Редактировать' not in OPENED_TOPLEVEL_WINDOW:  # проверка, открыто ли окно, если нет, то открываем
-            self.toplevel_window = EditData(self.last_choice, self.table_row_values, self.fk)
+            self.toplevel_window = EditData(self.last_choice, self.table_row_values)
             OPENED_TOPLEVEL_WINDOW['Редактировать'] = self.toplevel_window  # заносим новое окно в словарь
         else:
             self.toplevel_window = OPENED_TOPLEVEL_WINDOW['Редактировать']  # если окно существует, фокусируемся на него
             self.toplevel_window.focus()
+
+    def open_delete_data(self):
+        DeleteData(self.last_choice, self.table_row_values)
 
     def make_report_interface(self):
         self.page = ctk.CTkFrame(self, fg_color='#ebebeb')
@@ -812,7 +785,7 @@ class App(ctk.CTk):
 
         self.logo1 = ctk.CTkLabel(self.tabview.tab("Запросы"), text='Выберите запрос', anchor=tk.CENTER,
                                  width=320, font=('Arial', 15))
-        self.logo1.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(5, 10))
+        self.logo1.grid(row=0, column=0, columnspan=1, padx=(0, 0), pady=(5, 10))
 
         self.btn1 = ctk.CTkButton(self.tabview.tab("Запросы"), text='Количество сельскохозяйственных организаций региона,\n'
                                                   'имеющих среднегодовой удой >/< n уровня', font=('Arial', 14),
@@ -840,10 +813,25 @@ class App(ctk.CTk):
                                   command=lambda: InputValue().init_entry5())
         self.btn5.grid(row=5, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7, sticky='ew')
 
+        self.logo2 = ctk.CTkLabel(self.tabview.tab("Группировки"), text='Выберите группировку', anchor=tk.CENTER,
+                                  width=320, font=('Arial', 15))
+        self.logo2.grid(row=0, column=0, columnspan=1, padx=(0, 0), pady=(5, 10), sticky='nsew')
+
+        self.btn6 = ctk.CTkButton(self.tabview.tab("Группировки"), width=390,
+                                  text='Группы хозяйств по поголовью молочного стада '
+                                       'на \n100 га с.-х. угодий, гол.', font=('Arial', 14),
+                                  command=lambda: Grouping().init_main())
+        self.btn6.grid(row=1, column=0, padx=15, ipadx=7, ipady=7)
+
+        self.btn7 = ctk.CTkButton(self.tabview.tab("Группировки"),
+                                  text='в процессе', font=('Arial', 14),
+                                  command=lambda: Grouping().smile())
+        self.btn7.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
+
     def execute_btn1(self, condition, symbol, avg, year):
         self.bg.destroy()
         self.table = self.btn1.cget('text')
-        data = self.make_calculations(VALUES_CB_CALCULATE[0], year)
+        column_names, data = self.make_calculations(VALUES_CB_CALCULATE[0], year)
         numbers_from_data = [data[i][1] for i in range(len(data))]
         if avg == 'Среднее значение':
             avg = round(mean(numbers_from_data), 2)
@@ -852,6 +840,7 @@ class App(ctk.CTk):
         for i in range(len(numbers_from_data) - 1, -1, -1):
             if not(condition(numbers_from_data[i], avg)):
                 del data[i]
+        self.make_tree(column_names)
         self.show_table(data)
 
         textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
@@ -872,11 +861,12 @@ class App(ctk.CTk):
     def execute_btn2(self, condition, symbol, condition_number, year):
         self.bg.destroy()
         self.table = self.btn2.cget('text')
-        data = self.make_calculations(VALUES_CB_CALCULATE[5], year) # поголовье на 100 га
+        column_names, data = self.make_calculations(VALUES_CB_CALCULATE[5], year) # поголовье на 100 га
         numbers_from_data = [data[i][1] for i in range(len(data))]
         for i in range(len(numbers_from_data) - 1, -1, -1):
             if not(condition(numbers_from_data[i], condition_number)):
                 del data[i]
+        self.make_tree(column_names)
         self.show_table(data)
 
         textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
@@ -898,11 +888,12 @@ class App(ctk.CTk):
     def execute_btn3(self, condition, symbol, condition_number, year):
         self.bg.destroy()
         self.table = self.btn3.cget('text')
-        data2 = self.make_calculations(VALUES_CB_CALCULATE[0], year) # удой
-        data1 = self.make_calculations(VALUES_CB_CALCULATE[6], year) # произведено молока
+        column_names, data2 = self.make_calculations(VALUES_CB_CALCULATE[0], year)  # удой
+        column_names, data1 = self.make_calculations(VALUES_CB_CALCULATE[6], year)  # произведено молока
         for i in range(len(data2) - 1, -1, -1):
             if not(condition(data2[i][1], condition_number)):
                 del data1[i]
+        self.make_tree(column_names)
         self.show_table(data1)
 
         numbers_from_data = [data1[i][1] for i in range(len(data1))]
@@ -930,11 +921,12 @@ class App(ctk.CTk):
     def execute_btn4(self, condition, symbol, condition_number, year):
         self.bg.destroy()
         self.table = self.btn4.cget('text')
-        data2 = self.make_calculations(VALUES_CB_CALCULATE[5], year)
-        data1 = self.make_calculations(VALUES_CB_CALCULATE[0], year)
+        column_names, data2 = self.make_calculations(VALUES_CB_CALCULATE[5], year)
+        column_names, data1 = self.make_calculations(VALUES_CB_CALCULATE[0], year)
         for i in range(len(data1) - 1, -1, -1):
             if not(condition(data2[i][1], condition_number)):
                 del data1[i]
+        self.make_tree(column_names)
         self.show_table(data1)
 
         textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
@@ -957,11 +949,12 @@ class App(ctk.CTk):
     def execute_btn5(self, condition, symbol, year):
         self.bg.destroy()
         self.table = self.btn5.cget('text')
-        data2 = self.make_calculations(VALUES_CB_CALCULATE[3], year)
-        data1 = self.make_calculations(VALUES_CB_CALCULATE[7], year)
+        column_names, data2 = self.make_calculations(VALUES_CB_CALCULATE[3], year)
+        column_names, data1 = self.make_calculations(VALUES_CB_CALCULATE[7], year)
         for i in range(len(data2) - 1, -1, -1):
             if not(condition(data2[i][1], 0.0)):
                 del data1[i]
+        self.make_tree(column_names)
         self.show_table(data1)
 
         textbox = ctk.CTkTextbox(self.page, width=270, wrap='word', font=('Arial', 13))
@@ -992,7 +985,7 @@ class App(ctk.CTk):
             if file_path:
                 if os.path.exists(file_path):
                     wb = load_workbook(filename=file_path, read_only=False)
-                    new_sheet = wb.create_sheet(f'Отчет{len(wb.sheetnames) + 1}' 
+                    new_sheet = wb.create_sheet(f'Отчет{len(wb.sheetnames) + 1}'
                                                 if 'Отчет' in wb.sheetnames else 'Отчет')
                     ws = new_sheet
                 else:
@@ -1048,6 +1041,13 @@ class App(ctk.CTk):
         textbox.insert(0.0, ABOUT_PROGRAMM)
         textbox.configure(state=tk.DISABLED)
 
+    def refresh_years(self):
+        self.db.c.execute('''SELECT DISTINCT cow.god FROM cow''')
+        YEARS = self.db.c.fetchall()
+        AVAILABLE_YEARS.clear()
+        for i in range(len(YEARS)):
+            AVAILABLE_YEARS.append(str(YEARS[i][0]))
+
 
 class Table(ctk.CTkToplevel):
     def __init__(self, table, column_names=None):
@@ -1067,6 +1067,7 @@ class Table(ctk.CTkToplevel):
     def on_closing(self): # удаляем окно из словаря с открытыми окнами
         del OPENED_TOPLEVEL_WINDOW[self.table]
         self.app.edit_btn.configure(state=tk.DISABLED)
+        self.app.delete_btn.configure(state=tk.DISABLED)
         self.destroy()
 
     def create_table(self, column_names, table):
@@ -1074,7 +1075,7 @@ class Table(ctk.CTkToplevel):
             self.make_tree(column_names)
             self.db.c.execute(f'''SELECT {CONSTANTS[table]}.{f', {CONSTANTS[table]}.'.join(column_names)} 
                               FROM {CONSTANTS[table]} WHERE god = {self.app.combobox_years.get()}''')
-            row = self.change_foreign_key(self.db.c.fetchall(), table)
+            row = self.app.change_foreign_key(self.db.c.fetchall(), table)
 
             self.size(len(column_names), len(row))
 
@@ -1085,7 +1086,7 @@ class Table(ctk.CTkToplevel):
             self.make_tree(column_names)
 
             self.db.c.execute(f'''SELECT * FROM {CONSTANTS[table]}''')
-            row = self.change_foreign_key(self.db.c.fetchall(), table)
+            row = self.app.change_foreign_key(self.db.c.fetchall(), table)
 
             self.size(len(column_names), len(row))
 
@@ -1148,23 +1149,10 @@ class Table(ctk.CTkToplevel):
             self.app.fk = None
         if self.app.last_choice not in VALUES_CB_CALCULATE:
             self.app.edit_btn.configure(state=tk.NORMAL)
+            self.app.delete_btn.configure(state=tk.NORMAL)
         else:
             self.app.edit_btn.configure(state=tk.DISABLED)
-
-    def change_foreign_key(self, lst, table): # замена внешних ключей
-        if table != 'Субъекты':
-            if CONSTANTS[table] in 'cowmilk':
-                name = TABLES[-1]
-            else:
-                id_name = TABLES.index(CONSTANTS[table]) - 1
-                name = TABLES[id_name]
-            for i in range(len(lst)):
-                lst[i] = list(lst[i])
-                self.db.c.execute(
-                    f'''SELECT DISTINCT {name}.nazvanie FROM {name} 
-                    JOIN {CONSTANTS[table]} ON {name}.id = {lst[i][-1]}''')
-                lst[i][-1] = self.db.c.fetchall()[0][0]
-        return lst
+            self.app.delete_btn.configure(state=tk.DISABLED)
 
     def show_table(self, values): # заполнение и вывод значений столбцов на экран
         flag = True
@@ -1214,393 +1202,27 @@ class Table(ctk.CTkToplevel):
         self.tree.heading(column, command=lambda c=column: self.sort_tree_column(c, not reverse))
 
     def make_calculations(self, column_name, god=2022):
-        self.app.edit_btn.configure(state=tk.DISABLED)
-        self.app.last_choice = column_name
+        calc_data = self.app.make_calculations(column_name)
+        self.make_tree(calc_data[0])
+        self.show_table(calc_data[1])
         if column_name in VALUES_CB_CALCULATE[0]:
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godproizvedeno_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values(column_names, table, god)
-
-            table = 'cow'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
-                    column_names.append(_column_names[i])
-
-            data_cow = self.get_values(column_names, table, god)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round(data_milk[i][1] * 100 / data_cow[i][1], 2)
-                    result.append((data_milk[i][0], calc, data_milk[i][2]))
-                except ZeroDivisionError:
-                    result.append((data_milk[i][0], 0, data_milk[i][2]))
-                else:
-                    pass
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
+            self.size(len(calc_data[0]), len(calc_data[1]))
         elif column_name in VALUES_CB_CALCULATE[1]:
-            table = 'cow'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godpriplodid_organization':
-                    column_names.append(_column_names[i])
-
-            data_cow = self.get_values(column_names, table, god)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
-                    column_names.append(_column_names[i])
-
-            data_cow2 = self.get_values(column_names, table, god)
-
-            result = []
-            for i in range(len(data_cow)):
-                try:
-                    calc = round(data_cow[i][1] / data_cow2[i][1] * 100, 2)
-                    result.append((data_cow[i][0], calc, data_cow[i][2]))
-                except ZeroDivisionError:
-                    result.append((data_cow[i][0], 0, data_cow[i][2]))
-                else:
-                    pass
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
+            self.size(len(calc_data[0]), len(calc_data[1]))
         elif column_name in VALUES_CB_CALCULATE[2]:
-            table = 'cow'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godzatrati_na_molochnoe_stadoid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values(column_names, table, god)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
-                    column_names.append(_column_names[i])
-
-            data_cow2 = self.get_values(column_names, table, god)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round(data_milk[i][1] / data_cow2[i][1], 2)
-                    result.append((data_milk[i][0], calc, data_milk[i][2]))
-                except ZeroDivisionError:
-                    result.append((data_milk[i][0], 0, data_milk[i][2]))
-                else:
-                    pass
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
+            self.size(len(calc_data[0]), len(calc_data[1]))
         elif column_name in VALUES_CB_CALCULATE[3]:
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godpolnaya_sebestoimost_realizovanogo_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values(column_names, table, god)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk2 = self.get_values(column_names, table, god)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godrealizovano_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk3 = self.get_values(column_names, table, god)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round(
-                        (data_milk2[i][1] / data_milk3[i][1] * 1000) - (data_milk[i][1] / data_milk3[i][1] * 1000), 2)
-                    result.append((data_milk[i][0], calc, data_milk[i][2]))
-                except ZeroDivisionError:
-                    result.append((data_milk[i][0], 0, data_milk[i][2]))
-                else:
-                    pass
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
+            self.size(len(calc_data[0]), len(calc_data[1]))
         elif column_name in VALUES_CB_CALCULATE[4]:
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godrealizovano_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values(column_names, table, god)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godproizvedeno_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk2 = self.get_values(column_names, table, god)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round(data_milk[i][1] / data_milk2[i][1] * 100, 2)
-                    result.append((data_milk[i][0], calc, data_milk[i][2]))
-                except ZeroDivisionError:
-                    result.append((data_milk[i][0], 0, data_milk[i][2]))
-                else:
-                    pass
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
+            self.size(len(calc_data[0]), len(calc_data[1]))
         elif column_name in VALUES_CB_CALCULATE[5]:
-            table = 'cow'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godsrednegodovoe_pogolovieid_organization':
-                    column_names.append(_column_names[i])
-
-            data_cow = self.get_values(column_names, table, god)
-
-            indexes_of_organization = tuple([i[-1] for i in data_cow])
-            if len(indexes_of_organization) == 1:
-                indexes_of_organization = f'({indexes_of_organization[0]})'
-
-            table = 'organization'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'idploshad_selskoxozyastvennih_ugodiynazvanie':
-                    column_names.append(_column_names[i])
-            column_names.append('id')
-
-            data_org = self.get_values(column_names, table, god, indexes=indexes_of_organization)
-
-            del column_names[-1]
-
-            result = []
-            for i in range(len(data_cow)):
-                try:
-                    calc = round(data_cow[i][1] / data_org[i][2] * 100, 1)
-                    result.append((data_cow[i][0], calc, data_org[i][1]))
-                except ZeroDivisionError:
-                    result.append((data_cow[i][0], 0, data_org[i][1]))
-                else:
-                    pass
-
-            column_names[0] = 'god'
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-
-            self.size(len(column_names), len(result))
-
-            self.show_table(result)
-
+            self.size(len(calc_data[0]), len(calc_data[1]))
         elif column_name in VALUES_CB_CALCULATE[6]:
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godproizvodstvennaya_sebestoimost_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values(column_names, table, god)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godproizvedeno_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk2 = self.get_values(column_names, table, god)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 2)
-                    result.append((data_milk[i][0], calc, data_milk[i][2]))
-                except ZeroDivisionError:
-                    result.append((data_milk[i][0], 0, data_milk[i][2]))
-                else:
-                    pass
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
+            self.size(len(calc_data[0]), len(calc_data[1]))
         elif column_name in VALUES_CB_CALCULATE[7]:
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values(column_names, table, god)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godpolnaya_sebestoimost_realizovanogo_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk2 = self.get_values(column_names, table, god)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round((data_milk[i][1] - data_milk2[i][1]) / data_milk2[i][1] * 100, 2)
-                    result.append((data_milk[i][0], calc, data_milk[i][2]))
-                except ZeroDivisionError:
-                    result.append((data_milk[i][0], 0, data_milk[i][2]))
-                else:
-                    pass
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
+            self.size(len(calc_data[0]), len(calc_data[1]))
         elif column_name in VALUES_CB_CALCULATE[8]:
-            table = 'milk'
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godvirychka_ot_realizacii_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk = self.get_values(column_names, table, god)
-
-            self.db.c.execute(f'''PRAGMA table_info({table})''')
-            column_names = []
-            _column_names = [i[1] for i in self.db.c.fetchall()]
-            for i in range(len(_column_names)):
-                if _column_names[i] in 'godrealizovano_molokaid_organization':
-                    column_names.append(_column_names[i])
-
-            data_milk2 = self.get_values(column_names, table, god)
-
-            result = []
-            for i in range(len(data_milk)):
-                try:
-                    calc = round(data_milk[i][1] / data_milk2[i][1] * 1000, 1)
-                    result.append((data_milk[i][0], calc, data_milk[i][2]))
-                except ZeroDivisionError:
-                    result.append((data_milk[i][0], 0, data_milk[i][2]))
-                else:
-                    pass
-
-            column_names[1] = column_name
-
-            self.make_tree(column_names)
-            row = self.change_foreign_key(result, table)
-
-            self.size(len(column_names), len(row))
-
-            self.show_table(row)
-
-    def get_values(self, column_names, table, god, indexes=None):
-        if 'god' in column_names:
-            self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
-                                      {table}.{column_names[2]} FROM {table} WHERE god = {god} 
-                                      ORDER BY {column_names[-1]}''')
-            return self.db.c.fetchall()
-        if indexes is not None:
-            self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
-                                                  {table}.{column_names[2]} FROM {table} 
-                                                  WHERE id IN {indexes}
-                                                  ORDER BY {column_names[-1]}''')
-            return self.db.c.fetchall()
-        self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
-                          {table}.{column_names[2]} FROM {table} ORDER BY {column_names[-1]}''')
-        return self.db.c.fetchall()
+            self.size(len(calc_data[0]), len(calc_data[1]))
 
 
 class AddData(ctk.CTkToplevel):
@@ -1610,6 +1232,7 @@ class AddData(ctk.CTkToplevel):
         self.geometry('300x300+700+350')
         self.resizable(False, False)
         self.transient(app)
+        self.app = app
         self.db = db
         self.flag = True
         self.protocol("WM_DELETE_WINDOW", self.on_closing)  # при закрытии окна вызываем функцию
@@ -1827,27 +1450,44 @@ class AddData(ctk.CTkToplevel):
     def insert_data(self):
         try:
             if self.optionmenu.get() in 'Субъекты':
+                string = self.entry1.get()
+                string = string.strip()
+                print(string + '1')
+                if len(string) == 0:
+                    raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(
-                    f'''INSERT INTO {CONSTANTS[self.optionmenu.get()]}(nazvanie) VALUES ("{self.entry1.get()}")''')
+                    f'''INSERT INTO {CONSTANTS[self.optionmenu.get()]}(nazvanie) VALUES ('{string}')''')
                 self.db.conn.commit()
             elif self.optionmenu.get() in 'Зоны':
+                string = self.entry1.get()
+                string = string.strip()
+                if len(string) == 0:
+                    raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(f'''SELECT id FROM subject WHERE nazvanie = '{self.combobox.get()}' ''')
                 pk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''INSERT INTO zona(nazvanie, id_subject) VALUES ("{self.entry1.get()}", {pk})''')
+                    f'''INSERT INTO zona(nazvanie, id_subject) VALUES ('{string}', {pk})''')
                 self.db.conn.commit()
             elif self.optionmenu.get() in 'Районы':
+                string = self.entry1.get()
+                string = string.strip()
+                if len(string) == 0:
+                    raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(f'''SELECT id FROM zona WHERE nazvanie = '{self.combobox.get()}' ''')
                 pk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''INSERT INTO raion(nazvanie, id_zona) VALUES ("{self.entry1.get()}", {pk})''')
+                    f'''INSERT INTO raion(nazvanie, id_zona) VALUES ('{string}', {pk})''')
                 self.db.conn.commit()
             elif self.optionmenu.get() in 'Организации':
+                string = self.entry1.get()
+                string = string.strip()
+                if len(string) == 0:
+                    raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(f'''SELECT id FROM raion WHERE nazvanie = '{self.combobox.get()}' ''')
                 pk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
                     f'''INSERT INTO organization(nazvanie, ploshad_selskoxozyastvennih_ugodiy, id_raion) VALUES 
-                    ("{self.entry1.get()}", {self.entry2.get()}, {pk})''')
+                    ('{string}', {self.entry2.get()}, {pk})''')
                 self.db.conn.commit()
             elif self.optionmenu.get() in 'Данные по молоку и коровам':
                 self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie = '{self.combobox.get()}' ''')
@@ -1862,7 +1502,7 @@ class AddData(ctk.CTkToplevel):
                                                 {self.entry8.get()}, {self.entry9.get()}, {self.entry10.get()}, 
                                                 {self.entry11.get()}, {pk})''')
                 self.db.conn.commit()
-        except (sqlite3.OperationalError, IndexError):
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, IndexError):
             raise Error('Значения введены неверно')
         else:
             pass
@@ -1873,21 +1513,21 @@ class AddData(ctk.CTkToplevel):
     def handle_agree_result(self, flag):
         if flag:
             self.insert_data()
+            self.app.refresh_years()
             self.on_closing()
 
 
 class EditData(ctk.CTkToplevel):
-    def __init__(self, table, table_row_values, fk):
+    def __init__(self, table, table_row_values):
         super().__init__()
         self.title('Изменить данные')
         self.resizable(False, False)
         self.geometry('300x300+700+350')
         self.transient(app)
+        self.app = app
         self.db = db
         self.table = table
         self.table_row_values = table_row_values
-        self.fk = fk
-        self.app = app
         self.protocol("WM_DELETE_WINDOW", self.on_closing)  # при закрытии окна вызываем функцию
         self.init_main()
 
@@ -2136,28 +1776,44 @@ class EditData(ctk.CTkToplevel):
     def update_data(self):
         try:
             if self.table in 'Субъекты':
+                string = self.entry1.get()
+                string = string.strip()
+                if len(string) == 0:
+                    raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(
-                    f'''UPDATE subject SET nazvanie='{self.entry1.get()}' WHERE id={self.table_row_values[0]}''')
+                    f'''UPDATE subject SET nazvanie='{string}' WHERE id={self.table_row_values[0]}''')
                 self.db.conn.commit()
             elif self.table in 'Зоны':
+                string = self.entry1.get()
+                string = string.strip()
+                if len(string) == 0:
+                    raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(f'''SELECT id FROM subject WHERE nazvanie='{self.combobox.get()}' ''')
                 fk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''UPDATE zona SET nazvanie='{self.entry1.get()}', id_subject={fk}
+                    f'''UPDATE zona SET nazvanie='{string}', id_subject={fk}
                     WHERE id={self.table_row_values[0]}''')
                 self.db.conn.commit()
             elif self.table in 'Районы':
+                string = self.entry1.get()
+                string = string.strip()
+                if len(string) == 0:
+                    raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(f'''SELECT id FROM zona WHERE nazvanie='{self.combobox.get()}' ''')
                 fk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''UPDATE raion SET nazvanie='{self.entry1.get()}', id_zona={fk}
+                    f'''UPDATE raion SET nazvanie='{string}', id_zona={fk}
                     WHERE id={self.table_row_values[0]}''')
                 self.db.conn.commit()
             elif self.table in 'Организации':
+                string = self.entry1.get()
+                string = string.strip()
+                if len(string) == 0:
+                    raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(f'''SELECT id FROM raion WHERE nazvanie='{self.combobox.get()}' ''')
                 fk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''UPDATE organization SET nazvanie='{self.entry1.get()}', 
+                    f'''UPDATE organization SET nazvanie='{string}', 
                     ploshad_selskoxozyastvennih_ugodiy={self.entry2.get()}, id_raion={fk}
                     WHERE id={self.table_row_values[0]}''')
                 self.db.conn.commit()
@@ -2187,7 +1843,7 @@ class EditData(ctk.CTkToplevel):
                                 id_organization={fk_new} WHERE god={self.table_row_values[0]} 
                                 AND id_organization={fk_old}''')
                 self.db.conn.commit()
-        except (sqlite3.OperationalError, IndexError):
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, IndexError):
             raise Error('Введены неверные значения')
         else:
             pass
@@ -2198,7 +1854,66 @@ class EditData(ctk.CTkToplevel):
     def handle_agree_result(self, flag):
         if flag:
             self.update_data()
+            self.app.refresh_years()
             self.on_closing()
+
+
+class DeleteData(ctk.CTk):
+    def __init__(self, table, table_row_values):
+        super().__init__()
+        self.db = db
+        self.table = table
+        self.table_row_values = table_row_values
+        self.app = app
+        self.init_main()
+
+    def init_main(self):
+        Agree(self.handle_agree_result, table=self.table, table_row_values=self.table_row_values)
+
+    def handle_agree_result(self, flag):
+        if flag:
+            self.app.refresh_years()
+            if self.table in 'Данные по молоку':
+                self.db.c.execute(f'''SELECT id from organization WHERE nazvanie='{self.table_row_values[-1]}' ''')
+                pk = self.db.c.fetchall()[0][0]
+                self.db.c.execute(f'''DELETE FROM {CONSTANTS[self.table]} WHERE god = {self.table_row_values[0]} AND
+                                      id_organization = {pk}''')
+                self.db.c.execute(f'''DELETE FROM cow WHERE god = {self.table_row_values[0]} AND
+                                                      id_organization = {pk}''')
+                self.db.conn.commit()
+            elif self.table in 'Данные по коровам':
+                self.db.c.execute(f'''SELECT id from organization WHERE nazvanie='{self.table_row_values[-1]}' ''')
+                pk = self.db.c.fetchall()[0][0]
+                self.db.c.execute(f'''DELETE FROM {CONSTANTS[self.table]} WHERE god = {self.table_row_values[0]} AND
+                                                      id_organization = {pk}''')
+                self.db.c.execute(f'''DELETE FROM milk WHERE god = {self.table_row_values[0]} AND
+                                                                      id_organization = {pk}''')
+                self.db.conn.commit()
+            else:
+                if self.table in 'Субъекты':
+                    self.db.c.execute(f'''SELECT * FROM zona WHERE id_subject = {self.table_row_values[0]}''')
+                    if len(self.db.c.fetchall()) != 0:
+                        raise Error('Необходимо удалить связанные данные')
+                    self.db.c.execute(f'''DELETE FROM {CONSTANTS[self.table]} WHERE id = {self.table_row_values[0]}''')
+                    self.db.conn.commit()
+                elif self.table in 'Зоны':
+                    self.db.c.execute(f'''SELECT * FROM raion WHERE id_zona = {self.table_row_values[0]}''')
+                    if len(self.db.c.fetchall()) != 0:
+                        raise Error('Необходимо удалить связанные данные')
+                    self.db.c.execute(f'''DELETE FROM {CONSTANTS[self.table]} WHERE id = {self.table_row_values[0]}''')
+                    self.db.conn.commit()
+                elif self.table in 'Районы':
+                    self.db.c.execute(f'''SELECT * FROM organization WHERE id_raion = {self.table_row_values[0]}''')
+                    if len(self.db.c.fetchall()) != 0:
+                        raise Error('Необходимо удалить связанные данные')
+                    self.db.c.execute(f'''DELETE FROM {CONSTANTS[self.table]} WHERE id = {self.table_row_values[0]}''')
+                    self.db.conn.commit()
+                elif self.table in 'Организации':
+                    self.db.c.execute(f'''SELECT * FROM cow WHERE id_organization = {self.table_row_values[0]}''')
+                    if len(self.db.c.fetchall()) != 0:
+                        raise Error('Необходимо удалить связанные данные')
+                    self.db.c.execute(f'''DELETE FROM {CONSTANTS[self.table]} WHERE id = {self.table_row_values[0]}''')
+                    self.db.conn.commit()
 
 
 class InputValue(ctk.CTkToplevel):
@@ -2311,7 +2026,7 @@ class InputValue(ctk.CTkToplevel):
         self.logo1 = ctk.CTkLabel(self, text='Среднегодовой удой', font=('Arial', 14), wraplength=110,
                                   anchor='s')
         self.logo1.grid(row=0, column=0, padx=(20, 0), pady=(15, 5))
-        self.logo2 = ctk.CTkLabel(self, text='Значение среднегодового удоя', font=('Arial', 14), wraplength=110,
+        self.logo2 = ctk.CTkLabel(self, text='Уровень среднегодового удоя', font=('Arial', 14), wraplength=110,
                                   anchor='s')
         self.logo2.grid(row=0, column=1, padx=(10, 0), pady=(15, 5))
         self.logo3 = ctk.CTkLabel(self, text='Год', font=('Arial', 14), wraplength=110, anchor='s')
@@ -2414,6 +2129,120 @@ class InputValue(ctk.CTkToplevel):
         self.destroy()
 
 
+class Grouping(ctk.CTkToplevel):
+    def __init__(self):
+        super().__init__()
+        self.title('Параметры группировки')
+        self.resizable(False, False)
+        window_width = 300
+        window_height = 150
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
+        self.transient(app)
+
+
+    def init_main(self):
+        validate_cmd = self.register(self.validate_input)
+        self.logo1 = ctk.CTkLabel(self, text='Число интервала', wraplength=100, font=('arial', 14),
+                                  anchor=tk.CENTER)
+        self.logo1.grid(row=0, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.entry1 = ctk.CTkEntry(self, width=50, font=('arial', 14))
+        self.entry1.grid(row=0, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
+
+        self.logo2 = ctk.CTkLabel(self, text='Количество групп', wraplength=100, font=('arial', 14),
+                                  anchor=tk.CENTER)
+        self.logo2.grid(row=1, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.entry2 = ctk.CTkEntry(self, width=50, font=('arial', 14), validate='key',
+                                   validatecommand=(validate_cmd, '%P'))
+        self.entry2.grid(row=1, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.checkbox = ctk.CTkCheckBox(self, text='По формуле\n Стерджеса', onvalue=1, offvalue=0,
+                                        command=self.insert_sturges, font=('arial', 13))
+        self.checkbox.grid(row=1, column=2, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.group_data)
+        self.btn_ok.place(x=210, y=117)
+        self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
+        self.btn_cancel.place(x=120, y=117)
+
+    def insert_sturges(self):
+        if self.checkbox.get():
+            self.entry2.delete(0, tk.END)
+            self.entry2.insert(0, 1 + int(math.log(57, 2)))
+            self.entry2.configure(state=tk.DISABLED)
+        else:
+            self.entry2.configure(state=tk.NORMAL)
+            self.entry2.delete(0, tk.END)
+
+    def validate_input(self, new_text):
+        return len(new_text) <= 2
+
+    def group_data(self):
+        interval = int(self.entry1.get())
+        groups_count = int(self.entry2.get())
+        analytic.grouping(interval, groups_count)
+
+    def smile(self):
+        import turtle
+
+        # Настройки окна
+        screen = turtle.Screen()
+        screen.setup(width=600, height=600)
+        screen.bgcolor("skyblue")
+
+        # Функция для рисования круга
+        def draw_circle(turtle, color, radius, x, y):
+            turtle.penup()
+            turtle.color(color)
+            turtle.goto(x, y)
+            turtle.pendown()
+            turtle.begin_fill()
+            turtle.circle(radius)
+            turtle.end_fill()
+            turtle.penup()
+
+        # Рисуем голову
+        head = turtle.Turtle()
+        draw_circle(head, "yellow", 100, 0, -100)
+
+        # Функция для рисования глаза
+        def draw_eye(turtle, color, radius, x, y):
+            turtle.penup()
+            turtle.color(color)
+            turtle.goto(x, y)
+            turtle.pendown()
+            turtle.begin_fill()
+            turtle.circle(radius)
+            turtle.end_fill()
+            turtle.penup()
+
+        # Рисуем глаза
+        eye = turtle.Turtle()
+        draw_eye(eye, "white", 15, -30, 20)
+        draw_eye(eye, "white", 15, 30, 20)
+        draw_eye(eye, "black", 5, -30, 30)
+        draw_eye(eye, "black", 5, 30, 30)
+
+        # Рисуем рот
+        mouth = turtle.Turtle()
+        mouth.width(8)
+        mouth.color("black")
+        mouth.penup()
+        mouth.goto(-40, -40)
+        mouth.pendown()
+        mouth.right(90)
+        mouth.circle(40, 180)
+
+        # Спрятать черепашку
+        head.hideturtle()
+        eye.hideturtle()
+        mouth.hideturtle()
+
+        # Закрыть окно при клике
+        screen.exitonclick()
+
+
 class FindData(ctk.CTkToplevel):
     def __init__(self):
         super().__init__()
@@ -2430,7 +2259,7 @@ class FindData(ctk.CTkToplevel):
 
 
 class Agree(ctk.CTkToplevel):
-    def __init__(self, callback):
+    def __init__(self, callback, table=None, table_row_values=None):
         super().__init__()
         window_width = 200
         window_height = 100
@@ -2443,8 +2272,13 @@ class Agree(ctk.CTkToplevel):
         self.title('Подтверждение')
         self.flag = False
         self.transient(app)
+        self.table = table
+        self.table_row_values = table_row_values
         self.grab_set()
-        self.init_main()
+        if self.table is None:
+            self.init_main()
+        else:
+            self.delete_data()
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
         self.callback = callback
 
@@ -2464,6 +2298,48 @@ class Agree(ctk.CTkToplevel):
         self.cancel_btn.grid(row=1, column=1, padx=(0, 25), pady=(20, 0), sticky='e')
 
         self.columnconfigure(1, weight=1)
+
+    def delete_data(self):
+        if self.table in 'Данные по коровам':
+            window_width = 600
+            window_height = 110
+            screen_width = self.winfo_screenwidth()
+            screen_height = self.winfo_screenheight()
+            center_x = int(screen_width / 2 - window_width / 2)
+            center_y = int(screen_height / 2 - window_height / 2)
+            self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
+            self.logo = ctk.CTkLabel(self,
+                                     text=f'Удаление этих данных повлечет за собой удаление данных из таблицы '
+                                          f'"Данные по молоку", принадлежащих организации '
+                                          f'{"".join(self.table_row_values[-1])} за {self.table_row_values[0]} год.',
+                                     font=('Arial', 15), anchor=tk.CENTER, wraplength=500)
+            self.logo.place(x=50, y=15)
+            self.ok_btn = ctk.CTkButton(self, width=67, text='Да', command=self.handle_yes)
+            self.ok_btn.place(x=223, y=80)
+
+            self.cancel_btn = ctk.CTkButton(self, width=67, text='Нет', command=self.handle_no)
+            self.cancel_btn.place(x=310, y=80)
+        elif self.table in 'Данные по молоку':
+            window_width = 600
+            window_height = 110
+            screen_width = self.winfo_screenwidth()
+            screen_height = self.winfo_screenheight()
+            center_x = int(screen_width / 2 - window_width / 2)
+            center_y = int(screen_height / 2 - window_height / 2)
+            self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
+            self.logo = ctk.CTkLabel(self,
+                                     text=f'Удаление этих данных повлечет за собой удаление данных из таблицы '
+                                          f'"Данные по коровам", принадлежащих организации '
+                                          f'{"".join(self.table_row_values[-1])} за {self.table_row_values[0]} год.',
+                                     font=('Arial', 15), anchor=tk.CENTER, wraplength=500)
+            self.logo.place(x=50, y=15)
+            self.ok_btn = ctk.CTkButton(self, width=67, text='Да', command=self.handle_yes)
+            self.ok_btn.place(x=223, y=80)
+
+            self.cancel_btn = ctk.CTkButton(self, width=67, text='Нет', command=self.handle_no)
+            self.cancel_btn.place(x=310, y=80)
+        else:
+            self.init_main()
 
     def handle_yes(self):
         self.flag = True
