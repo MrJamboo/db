@@ -124,8 +124,8 @@ class App(ctk.CTk):
                                  width=320, font=('Arial', 15))
         self.logo1.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(15, 8))
 
-        self.optionmenu1 = ctk.CTkOptionMenu(self.window_1, width=250, dynamic_resizing=False,
-                                            values=VALUES_CB + VALUES_CB_CALCULATE, command=self.make_checkboxes)
+        self.optionmenu1 = ctk.CTkOptionMenu(self.window_1, width=210, dynamic_resizing=False,
+                                            values=VALUES_CB + VALUES_CB_CALCULATE, command=self.make_widgets)
         self.optionmenu1.grid(row=1, column=0, columnspan=2, padx=(15, 0), pady=0, sticky='w')
 
         self.checkbox = ctk.CTkCheckBox(self.window_1, text='Открыть в отдельном окне', command=self.is_checkbox_selected)
@@ -169,25 +169,40 @@ class App(ctk.CTk):
     def is_checkbox_selected(self):
         self.selected = self.checkbox.get()
 
-    def make_checkboxes(self, table):
+    def make_widgets(self, table):
         if not self.flag:
-            self.window_2.grid_remove()
+            try:
+                self.window_2.grid_remove()
+            except AttributeError:
+                pass
+            self.combobox_years.grid_remove()
             self.flag = True
-        if table == 'Данные по молоку':
+        if table in VALUES_CB[3] or table in VALUES_CB_CALCULATE:
+            self.combobox_years = ctk.CTkComboBox(self.window_1, width=70, values=AVAILABLE_YEARS, state='readonly')
+            self.combobox_years.grid(row=1, column=1, padx=(0, 15), pady=(0, 0), sticky='e')
+            self.combobox_years.set(AVAILABLE_YEARS[0])
+            self.checkbox.configure(state=tk.NORMAL)
+            if self.bg is None and self.tree is None:
+                self.open_bg_logo()
+            if not self.selected:
+                self.checkbox.deselect()
+            self.flag = False
+        elif table in VALUES_CB[4]:
             try:
                 self.bg.destroy()
                 self.bg = None
             except AttributeError:
                 pass
+            self.combobox_years = ctk.CTkComboBox(self.window_1, width=70, values=AVAILABLE_YEARS, state='readonly')
+            self.combobox_years.grid(row=1, column=1, padx=(0, 15), pady=(0, 0), sticky='e')
+            self.combobox_years.set(AVAILABLE_YEARS[0])
+
             self.checkbox.configure(state=tk.DISABLED)
             self.checkbox.select()
             self.window_2 = ctk.CTkFrame(self.page, width=300, height=300)
             self.window_2.grid(row=0, column=2, rowspan=7, padx=(10, 0), pady=0, sticky='nsew')
             self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
             column_names = [i[1] for i in self.db.c.fetchall()]
-            self.combobox_years = ctk.CTkComboBox(self.window_2, width=70, values=AVAILABLE_YEARS, state='readonly')
-            self.combobox_years.grid(row=0, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
-            self.combobox_years.set(AVAILABLE_YEARS[0])
             self.checkbox1 = ctk.CTkCheckBox(self.window_2, width=285, text=CONSTANTS[column_names[1]],
                                             onvalue=CONSTANTS[column_names[1]], offvalue=0)
             self.checkbox1.grid(row=1, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
@@ -214,21 +229,22 @@ class App(ctk.CTk):
             self.checkbox6.select()
 
             self.flag = False
-        elif table == 'Данные по коровам':
+        elif table in VALUES_CB[5]:
             try:
                 self.bg.destroy()
                 self.bg = None
             except AttributeError:
                 pass
+            self.combobox_years = ctk.CTkComboBox(self.window_1, width=70, values=AVAILABLE_YEARS, state='readonly')
+            self.combobox_years.grid(row=1, column=1, padx=(0, 15), pady=(0, 0), sticky='e')
+            self.combobox_years.set(AVAILABLE_YEARS[0])
+
             self.checkbox.configure(state=tk.DISABLED)
             self.checkbox.select()
             self.window_2 = ctk.CTkFrame(self.page, width=300, height=300)
             self.window_2.grid(row=0, column=2, rowspan=6, padx=(10, 0), pady=0, sticky='nsew')
             self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
             column_names = [i[1] for i in self.db.c.fetchall()]
-            self.combobox_years = ctk.CTkComboBox(self.window_2, width=70, values=AVAILABLE_YEARS, state='readonly')
-            self.combobox_years.grid(row=0, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
-            self.combobox_years.set(AVAILABLE_YEARS[0])
             self.checkbox1 = ctk.CTkCheckBox(self.window_2, width=285, text=CONSTANTS[column_names[1]],
                                              onvalue=CONSTANTS[column_names[1]], offvalue=0)
             self.checkbox1.grid(row=1, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
@@ -251,7 +267,7 @@ class App(ctk.CTk):
                 self.open_bg_logo()
 
     def get_checkbox_values(self, table):
-        if table == 'Данные по молоку':
+        if table in VALUES_CB[4]:
             column_names = ['god', CONSTANTS[self.checkbox1.get()], CONSTANTS[self.checkbox2.get()],
                             CONSTANTS[self.checkbox3.get()], CONSTANTS[self.checkbox4.get()],
                             CONSTANTS[self.checkbox5.get()], CONSTANTS[self.checkbox6.get()], 'id_organization']
@@ -260,7 +276,7 @@ class App(ctk.CTk):
                 idx = column_names.index(0)
                 del column_names[idx]
             return column_names
-        elif table == 'Данные по коровам':
+        elif table in VALUES_CB[5]:
             column_names = ['god', CONSTANTS[self.checkbox1.get()], CONSTANTS[self.checkbox2.get()],
                             CONSTANTS[self.checkbox3.get()], 'id_organization']
             counter = column_names.count(0)
@@ -538,11 +554,8 @@ class App(ctk.CTk):
             for i in range(len(_column_names)):
                 if _column_names[i] in 'idploshad_selskoxozyastvennih_ugodiynazvanie':
                     column_names.append(_column_names[i])
-            column_names.append('id')
 
-            data_org = self.get_values(column_names, table, indexes=indexes_of_organization)
-
-            del column_names[-1]
+            data_org = self.get_values(column_names, table, god, indexes=indexes_of_organization)
 
             result = []
             for i in range(len(data_cow)):
@@ -554,8 +567,9 @@ class App(ctk.CTk):
                 else:
                     pass
 
-            column_names[0] = 'god'
+            del column_names[0]
             column_names[1] = column_name
+            column_names[2] = 'nazvanie'
 
             return column_names, result
 
@@ -665,16 +679,16 @@ class App(ctk.CTk):
             return column_names, row
 
     def get_values(self, column_names, table, god=2022, indexes=None):
+        if indexes is not None:
+            self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[2]},
+                                                  {table}.{column_names[3]} FROM {table} 
+                                                  WHERE id IN {indexes} AND god = {god}
+                                                  ORDER BY {column_names[0]}''')
+            return self.db.c.fetchall()
         if 'god' in column_names:
             self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
                                       {table}.{column_names[2]} FROM {table} WHERE god = {god} 
                                       ORDER BY {column_names[-1]}''')
-            return self.db.c.fetchall()
-        if indexes is not None:
-            self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
-                                                  {table}.{column_names[2]} FROM {table} 
-                                                  WHERE id IN {indexes}
-                                                  ORDER BY {column_names[-1]}''')
             return self.db.c.fetchall()
         self.db.c.execute(f'''SELECT {table}.{column_names[0]}, {table}.{column_names[1]},
                           {table}.{column_names[2]} FROM {table} ORDER BY {column_names[-1]}''')
@@ -725,7 +739,10 @@ class App(ctk.CTk):
                     self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
                     column_names = tuple([i[1] for i in self.db.c.fetchall()])
                     self.make_tree(column_names)
-                    self.db.c.execute(f'''SELECT * FROM {CONSTANTS[table]}''')
+                    if table in VALUES_CB[0] or table in VALUES_CB[1] or table in VALUES_CB[2]:
+                        self.db.c.execute(f'''SELECT * FROM {CONSTANTS[table]}''')
+                    else:
+                        self.db.c.execute(f'''SELECT * FROM {CONSTANTS[table]} WHERE god={self.combobox_years.get()}''')
                     row = self.change_foreign_key(self.db.c.fetchall(), table)
                     self.show_table(row)
                 else:
@@ -735,12 +752,12 @@ class App(ctk.CTk):
                     if self.segments_btn.get() == 'Таблицы':
                         self.edit_btn.configure(state=tk.DISABLED)
                         self.delete_btn.configure(state=tk.DISABLED)
-                    calc_data = self.make_calculations(table)
+                    calc_data = self.make_calculations(table, god=int(self.combobox_years.get()))
                     self.make_tree(calc_data[0])
                     self.show_table(calc_data[1])
             else:
                 if table not in OPENED_TOPLEVEL_WINDOW: # проверка, открыто ли окно, если нет, то открываем
-                    self.toplevel_window = Table(table, values)
+                    self.toplevel_window = Table(table)
                     OPENED_TOPLEVEL_WINDOW[table] = self.toplevel_window # заносим новое окно в словарь
                 else:
                     self.toplevel_window = OPENED_TOPLEVEL_WINDOW[table] # если окно существует, фокусируемся на него
@@ -1043,14 +1060,21 @@ class App(ctk.CTk):
 
     def refresh_years(self):
         self.db.c.execute('''SELECT DISTINCT cow.god FROM cow''')
-        YEARS = self.db.c.fetchall()
-        AVAILABLE_YEARS.clear()
-        for i in range(len(YEARS)):
-            AVAILABLE_YEARS.append(str(YEARS[i][0]))
+        years1 = []
+        years2 = []
+        for i in self.db.c.fetchall():
+            years1.append(str(*i))
+        self.db.c.execute('''SELECT DISTINCT organization.god FROM organization''')
+        for i in self.db.c.fetchall():
+            years2.append(str(*i))
+        YEARS = set(years1 + years2)
+        AVAILABLE_YEARS = list(YEARS)
+        AVAILABLE_YEARS.sort()
+        del years1, years2
 
 
 class Table(ctk.CTkToplevel):
-    def __init__(self, table, column_names=None):
+    def __init__(self, table, column_names=None, year=None):
         super().__init__()
         if column_names is None:
             column_names = ['god', 'id_organization']
@@ -1061,6 +1085,7 @@ class Table(ctk.CTkToplevel):
         self.db = db
         self.app = app
         self.table = table
+        self.year = year
         self.protocol("WM_DELETE_WINDOW", self.on_closing) # при закрытии окна вызываем функцию
         self.create_table(column_names, self.table)
 
@@ -1071,13 +1096,27 @@ class Table(ctk.CTkToplevel):
         self.destroy()
 
     def create_table(self, column_names, table):
-        if table == 'Данные по молоку' or table == 'Данные по коровам':
+        if table in VALUES_CB[4] or table in VALUES_CB[5]:
             self.make_tree(column_names)
             self.db.c.execute(f'''SELECT {CONSTANTS[table]}.{f', {CONSTANTS[table]}.'.join(column_names)} 
                               FROM {CONSTANTS[table]} WHERE god = {self.app.combobox_years.get()}''')
             row = self.app.change_foreign_key(self.db.c.fetchall(), table)
 
             self.size(len(column_names), len(row))
+
+            self.show_table(row)
+        elif table in VALUES_CB[3]:
+            self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
+            column_names = tuple([i[1] for i in self.db.c.fetchall()])
+            self.make_tree(column_names)
+
+            self.db.c.execute(f'''SELECT * FROM {CONSTANTS[table]} WHERE god = {self.app.combobox_years.get()}''')
+            row = self.app.change_foreign_key(self.db.c.fetchall(), table)
+
+            if len(row) < 36:
+                self.geometry(f'{99 + (len(column_names) - 2) * 200}x{len(row) * 23 + 45}+400+100')
+            else:
+                self.geometry(f'{99 + (len(column_names) - 2) * 200}x{727}+400+100')
 
             self.show_table(row)
         elif table in VALUES_CB:
@@ -1201,8 +1240,8 @@ class Table(ctk.CTkToplevel):
 
         self.tree.heading(column, command=lambda c=column: self.sort_tree_column(c, not reverse))
 
-    def make_calculations(self, column_name, god=2022):
-        calc_data = self.app.make_calculations(column_name)
+    def make_calculations(self, column_name):
+        calc_data = self.app.make_calculations(column_name, int(self.app.combobox_years.get()))
         self.make_tree(calc_data[0])
         self.show_table(calc_data[1])
         if column_name in VALUES_CB_CALCULATE[0]:
@@ -1259,9 +1298,9 @@ class AddData(ctk.CTkToplevel):
         if self.optionmenu.get() in 'Субъекты':
             self.geometry('266x207')
         elif self.optionmenu.get() in 'Данные по молоку и коровам':
-            self.geometry('1115x286')
+            self.geometry('1145x286')
         elif self.optionmenu.get() in 'Организации':
-            self.geometry('606x226')
+            self.geometry('671x226')
         else:
             self.geometry('446x207')
 
@@ -1332,21 +1371,27 @@ class AddData(ctk.CTkToplevel):
             self.flag = False
 
         elif table in 'Организации':
-            self.label1 = ctk.CTkLabel(self.page, text='Наименование', anchor=tk.CENTER, font=('Arial', 14))
+            self.label1 = ctk.CTkLabel(self.page, text='Год', anchor=tk.CENTER, font=('Arial', 14))
             self.label1.grid(row=0, column=0, padx=(20, 0), pady=(10, 0))
 
-            self.label2 = ctk.CTkLabel(self.page, text='Площадь сельскохозяйственных угодий (га)', anchor=tk.CENTER,
-                                       font=('Arial', 14), wraplength=130)
+            self.label2 = ctk.CTkLabel(self.page, text='Наименование', anchor=tk.CENTER, font=('Arial', 14))
             self.label2.grid(row=0, column=1, padx=(20, 0), pady=(10, 0))
 
-            self.label3 = ctk.CTkLabel(self.page, text='Район', anchor=tk.CENTER, font=('Arial', 14))
+            self.label3 = ctk.CTkLabel(self.page, text='Площадь сельскохозяйственных угодий (га)', anchor=tk.CENTER,
+                                       font=('Arial', 14), wraplength=130)
             self.label3.grid(row=0, column=2, padx=(20, 0), pady=(10, 0))
 
-            self.entry1 = ctk.CTkEntry(self.page)
+            self.label4 = ctk.CTkLabel(self.page, text='Район', anchor=tk.CENTER, font=('Arial', 14))
+            self.label4.grid(row=0, column=3, padx=(20, 0), pady=(10, 0))
+
+            self.entry1 = ctk.CTkEntry(self.page, width=45)
             self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
 
             self.entry2 = ctk.CTkEntry(self.page)
             self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
+
+            self.entry3 = ctk.CTkEntry(self.page)
+            self.entry3.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
 
             self.db.c.execute(f'''SELECT nazvanie FROM raion''')
             values = self.db.c.fetchall()
@@ -1354,7 +1399,7 @@ class AddData(ctk.CTkToplevel):
                 values[i] = str(*values[i])
 
             self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
-            self.combobox.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
+            self.combobox.grid(row=1, column=3, padx=(20, 0), pady=(0, 0))
 
             self.add_btn = ctk.CTkButton(self.page, width=80, text='Добавить', command=self.open_agree)
             self.add_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
@@ -1405,8 +1450,9 @@ class AddData(ctk.CTkToplevel):
                                        font=('Arial', 14), wraplength=130)
             self.label13.grid(row=0, column=7, padx=(20, 0), pady=(10, 0))
 
-            self.entry1 = ctk.CTkEntry(self.page, width=45)
-            self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
+            self.combobox_years = ctk.CTkComboBox(self.page, width=70, values=AVAILABLE_YEARS, state='readonly',
+                                                  command=self.combobox_activate)
+            self.combobox_years.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
 
             self.entry6 = ctk.CTkEntry(self.page, width=100)
             self.entry6.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
@@ -1435,17 +1481,20 @@ class AddData(ctk.CTkToplevel):
             self.entry4 = ctk.CTkEntry(self.page, width=100)
             self.entry4.grid(row=3, column=3, padx=(20, 0), pady=(10, 10))
 
-            self.db.c.execute(f'''SELECT nazvanie FROM organization''')
-            values = self.db.c.fetchall()
-            for i in range(len(values)):
-                values[i] = str(*values[i])
-
-            self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
+            self.combobox = ctk.CTkComboBox(self.page, width=160, state=tk.DISABLED)
             self.combobox.grid(row=1, column=7, padx=(20, 0), pady=(0, 0))
             self.add_btn = ctk.CTkButton(self.page, width=80, text='Добавить', command=self.open_agree)
             self.add_btn.grid(row=3, column=8, padx=(10, 7), pady=(10, 7))
 
             self.flag = False
+
+    def combobox_activate(self, temp):
+        self.db.c.execute(f'''SELECT nazvanie FROM organization WHERE god = {self.combobox_years.get()}''')
+        values = self.db.c.fetchall()
+        for i in range(len(values)):
+            values[i] = str(*values[i])
+        self.combobox.configure(values=values, state='readonly')
+        self.combobox.set('')
 
     def insert_data(self):
         try:
@@ -1479,26 +1528,27 @@ class AddData(ctk.CTkToplevel):
                     f'''INSERT INTO raion(nazvanie, id_zona) VALUES ('{string}', {pk})''')
                 self.db.conn.commit()
             elif self.optionmenu.get() in 'Организации':
-                string = self.entry1.get()
+                string = self.entry2.get()
                 string = string.strip()
                 if len(string) == 0:
                     raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(f'''SELECT id FROM raion WHERE nazvanie = '{self.combobox.get()}' ''')
                 pk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''INSERT INTO organization(nazvanie, ploshad_selskoxozyastvennih_ugodiy, id_raion) VALUES 
-                    ('{string}', {self.entry2.get()}, {pk})''')
+                    f'''INSERT INTO organization(god, nazvanie, ploshad_selskoxozyastvennih_ugodiy, id_raion) VALUES 
+                    ({self.entry1.get()}, '{string}', {self.entry3.get()}, {pk})''')
                 self.db.conn.commit()
             elif self.optionmenu.get() in 'Данные по молоку и коровам':
-                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie = '{self.combobox.get()}' ''')
+                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie = '{self.combobox.get()}' AND 
+                                      god = {self.combobox_years.get()}''')
                 pk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''INSERT INTO cow VALUES ({self.entry1.get()}, {self.entry2.get()}, {self.entry3.get()}, 
+                    f'''INSERT INTO cow VALUES ({self.combobox_years.get()}, {self.entry2.get()}, {self.entry3.get()}, 
                                                 {self.entry4.get()}, {pk})''')
                 self.db.conn.commit()
 
                 self.db.c.execute(
-                    f'''INSERT INTO milk VALUES ({self.entry1.get()}, {self.entry6.get()}, {self.entry7.get()}, 
+                    f'''INSERT INTO milk VALUES ({self.combobox_years.get()}, {self.entry6.get()}, {self.entry7.get()}, 
                                                 {self.entry8.get()}, {self.entry9.get()}, {self.entry10.get()}, 
                                                 {self.entry11.get()}, {pk})''')
                 self.db.conn.commit()
@@ -1554,11 +1604,11 @@ class EditData(ctk.CTkToplevel):
         if self.table in 'Субъекты':
             self.geometry('266x110')
         elif self.table in 'Данные по молоку':
-            self.geometry('1123x146')
+            self.geometry('1148x146')
         elif self.table in 'Данные по коровам':
-            self.geometry('720x129+200+200')
+            self.geometry('745x129+200+200')
         elif self.table in 'Организации':
-            self.geometry('606x130')
+            self.geometry('671x130')
         else:
             self.geometry('446x110')
 
@@ -1622,17 +1672,20 @@ class EditData(ctk.CTkToplevel):
             self.edit_btn.grid(row=2, column=7, padx=(20, 7), pady=(10, 7))
 
         elif self.table in 'Организации':
-            self.label1 = ctk.CTkLabel(self.page, text='Наименование', anchor=tk.CENTER, font=('Arial', 14))
+            self.label1 = ctk.CTkLabel(self.page, text='Год', anchor=tk.CENTER, font=('Arial', 14))
             self.label1.grid(row=0, column=0, padx=(20, 0), pady=(10, 0))
 
-            self.label2 = ctk.CTkLabel(self.page, text='Площадь сельскохозяйственных угодий (га)', anchor=tk.CENTER,
-                                       font=('Arial', 14), wraplength=130)
+            self.label2 = ctk.CTkLabel(self.page, text='Наименование', anchor=tk.CENTER, font=('Arial', 14))
             self.label2.grid(row=0, column=1, padx=(20, 0), pady=(10, 0))
 
-            self.label3 = ctk.CTkLabel(self.page, text='Район', anchor=tk.CENTER, font=('Arial', 14))
+            self.label3 = ctk.CTkLabel(self.page, text='Площадь сельскохозяйственных угодий (га)', anchor=tk.CENTER,
+                                       font=('Arial', 14), wraplength=130)
             self.label3.grid(row=0, column=2, padx=(20, 0), pady=(10, 0))
 
-            self.entry1 = ctk.CTkEntry(self.page)
+            self.label4 = ctk.CTkLabel(self.page, text='Район', anchor=tk.CENTER, font=('Arial', 14))
+            self.label4.grid(row=0, column=3, padx=(20, 0), pady=(10, 0))
+
+            self.entry1 = ctk.CTkEntry(self.page, width=45)
             self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
             self.entry1.insert(0, self.table_row_values[1])
 
@@ -1640,13 +1693,17 @@ class EditData(ctk.CTkToplevel):
             self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
             self.entry2.insert(0, self.table_row_values[2])
 
+            self.entry3 = ctk.CTkEntry(self.page)
+            self.entry3.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
+            self.entry3.insert(0, self.table_row_values[3])
+
             self.db.c.execute(f'''SELECT nazvanie FROM raion ORDER BY nazvanie''')
             values = self.db.c.fetchall()
             for i in range(len(values)):
                 values[i] = str(*values[i])
 
             self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
-            self.combobox.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
+            self.combobox.grid(row=1, column=3, padx=(20, 0), pady=(0, 0))
             self.combobox.set(self.table_row_values[-1])
 
             self.edit_btn = ctk.CTkButton(self.page, width=80, text='Изменить', command=self.open_agree)
@@ -1672,9 +1729,10 @@ class EditData(ctk.CTkToplevel):
                                        font=('Arial', 14), wraplength=140)
             self.label5.grid(row=0, column=4, padx=(20, 0), pady=(10, 0))
 
-            self.entry1 = ctk.CTkEntry(self.page, width=45)
-            self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(15, 0))
-            self.entry1.insert(0, self.table_row_values[0])
+            self.combobox_years = ctk.CTkComboBox(self.page, width=70, values=AVAILABLE_YEARS, state='readonly',
+                                                  command=self.combobox_activate)
+            self.combobox_years.grid(row=1, column=0, padx=(20, 0), pady=(15, 0))
+            self.combobox_years.set(self.table_row_values[0])
 
             self.entry2 = ctk.CTkEntry(self.page, width=100)
             self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(15, 0))
@@ -1688,14 +1746,10 @@ class EditData(ctk.CTkToplevel):
             self.entry4.grid(row=1, column=3, padx=(20, 0), pady=(15, 0))
             self.entry4.insert(0, self.table_row_values[3])
 
-            self.db.c.execute(f'''SELECT nazvanie FROM organization ORDER BY nazvanie''')
-            values = self.db.c.fetchall()
-            for i in range(len(values)):
-                values[i] = str(*values[i])
-
-            self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
+            self.combobox = ctk.CTkComboBox(self.page, width=160, state='readonly')
             self.combobox.grid(row=1, column=4, padx=(20, 0), pady=(15, 0))
             self.combobox.set(self.table_row_values[-1])
+            self.combobox_activate(0)
 
             self.edit_btn = ctk.CTkButton(self.page, width=80, text='Изменить', command=self.open_agree)
             self.edit_btn.grid(row=2, column=8, padx=(20, 7), pady=(10, 7))
@@ -1733,9 +1787,10 @@ class EditData(ctk.CTkToplevel):
                                        font=('Arial', 14), wraplength=130)
             self.label8.grid(row=0, column=7, padx=(20, 0), pady=(10, 0))
 
-            self.entry1 = ctk.CTkEntry(self.page, width=45)
-            self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
-            self.entry1.insert(0, self.table_row_values[0])
+            self.combobox_years = ctk.CTkComboBox(self.page, width=70, values=AVAILABLE_YEARS, state='readonly',
+                                                  command=self.combobox_activate)
+            self.combobox_years.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
+            self.combobox_years.set(self.table_row_values[0])
 
             self.entry2 = ctk.CTkEntry(self.page, width=100)
             self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
@@ -1761,17 +1816,23 @@ class EditData(ctk.CTkToplevel):
             self.entry7.grid(row=1, column=6, padx=(20, 0), pady=(0, 0))
             self.entry7.insert(0, self.table_row_values[6])
 
-            self.db.c.execute(f'''SELECT nazvanie FROM organization ORDER BY nazvanie''')
-            values = self.db.c.fetchall()
-            for i in range(len(values)):
-                values[i] = str(*values[i])
-
-            self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
+            self.combobox = ctk.CTkComboBox(self.page, width=160, state='readonly')
             self.combobox.grid(row=1, column=7, padx=(20, 0), pady=(0, 0))
             self.combobox.set(self.table_row_values[-1])
+            self.combobox_activate(0)
 
             self.edit_btn = ctk.CTkButton(self.page, width=80, text='Изменить', command=self.open_agree)
             self.edit_btn.grid(row=2, column=8, padx=(20, 7), pady=(10, 7))
+
+    def combobox_activate(self, temp):
+        self.db.c.execute(f'''SELECT nazvanie FROM organization WHERE god = {self.combobox_years.get()} 
+                              ORDER BY nazvanie''')
+        values = self.db.c.fetchall()
+        for i in range(len(values)):
+            values[i] = str(*values[i])
+        self.combobox.configure(values=values)
+        if temp:
+            self.combobox.set('')
 
     def update_data(self):
         try:
@@ -1806,35 +1867,39 @@ class EditData(ctk.CTkToplevel):
                     WHERE id={self.table_row_values[0]}''')
                 self.db.conn.commit()
             elif self.table in 'Организации':
-                string = self.entry1.get()
+                string = self.entry2.get()
                 string = string.strip()
                 if len(string) == 0:
                     raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(f'''SELECT id FROM raion WHERE nazvanie='{self.combobox.get()}' ''')
                 fk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''UPDATE organization SET nazvanie='{string}', 
-                    ploshad_selskoxozyastvennih_ugodiy={self.entry2.get()}, id_raion={fk}
+                    f'''UPDATE organization SET god={self.entry1.get()}, nazvanie='{string}', 
+                    ploshad_selskoxozyastvennih_ugodiy={self.entry3.get()}, id_raion={fk}
                     WHERE id={self.table_row_values[0]}''')
                 self.db.conn.commit()
             elif self.table in 'Данные по коровам':
-                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie='{self.table_row_values[-1]}' ''')
+                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie='{self.table_row_values[-1]}' AND
+                                      god = {self.table_row_values[0]}''')
                 fk_old = self.db.c.fetchall()[0][0]
-                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie='{self.combobox.get()}' ''')
+                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie='{self.combobox.get()}' AND
+                                      god = {self.combobox_years.get()}''')
                 fk_new = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''UPDATE cow SET god={self.entry1.get()}, srednegodovoe_pogolovie={self.entry2.get()},
+                    f'''UPDATE cow SET god={self.combobox_years.get()}, srednegodovoe_pogolovie={self.entry2.get()},
                     zatrati_na_molochnoe_stado={self.entry3.get()}, priplod={self.entry4.get()},
                     id_organization={fk_new} WHERE god={self.table_row_values[0]} 
                     AND id_organization={fk_old}''')
                 self.db.conn.commit()
             elif self.table in 'Данные по молоку':
-                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie='{self.table_row_values[-1]}' ''')
+                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie='{self.table_row_values[-1]}' AND
+                                      god = {self.table_row_values[0]} ''')
                 fk_old = self.db.c.fetchall()[0][0]
-                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie='{self.combobox.get()}' ''')
+                self.db.c.execute(f'''SELECT id FROM organization WHERE nazvanie='{self.combobox.get()}' AND
+                                      god = {self.combobox_years.get()}''')
                 fk_new = self.db.c.fetchall()[0][0]
                 self.db.c.execute(
-                    f'''UPDATE milk SET god={self.entry1.get()}, proizvedeno_moloka={self.entry2.get()},
+                    f'''UPDATE milk SET god={self.combobox_years.get()}, proizvedeno_moloka={self.entry2.get()},
                                 proizvodstvennaya_sebestoimost_moloka={self.entry3.get()}, 
                                 realizovano_moloka={self.entry4.get()}, 
                                 polnaya_sebestoimost_realizovanogo_moloka={self.entry5.get()},
@@ -1874,7 +1939,8 @@ class DeleteData(ctk.CTk):
         if flag:
             self.app.refresh_years()
             if self.table in 'Данные по молоку':
-                self.db.c.execute(f'''SELECT id from organization WHERE nazvanie='{self.table_row_values[-1]}' ''')
+                self.db.c.execute(f'''SELECT id from organization WHERE nazvanie='{self.table_row_values[-1]}' AND
+                                      god = {self.table_row_values[0]}''')
                 pk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(f'''DELETE FROM {CONSTANTS[self.table]} WHERE god = {self.table_row_values[0]} AND
                                       id_organization = {pk}''')
@@ -1882,7 +1948,8 @@ class DeleteData(ctk.CTk):
                                                       id_organization = {pk}''')
                 self.db.conn.commit()
             elif self.table in 'Данные по коровам':
-                self.db.c.execute(f'''SELECT id from organization WHERE nazvanie='{self.table_row_values[-1]}' ''')
+                self.db.c.execute(f'''SELECT id from organization WHERE nazvanie='{self.table_row_values[-1]}' AND
+                                      god = {self.table_row_values[0]}''')
                 pk = self.db.c.fetchall()[0][0]
                 self.db.c.execute(f'''DELETE FROM {CONSTANTS[self.table]} WHERE god = {self.table_row_values[0]} AND
                                                       id_organization = {pk}''')
@@ -2143,10 +2210,9 @@ class Grouping(ctk.CTkToplevel):
         self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
         self.transient(app)
 
-
     def init_main(self):
         validate_cmd = self.register(self.validate_input)
-        self.logo1 = ctk.CTkLabel(self, text='Число интервала', wraplength=100, font=('arial', 14),
+        self.logo1 = ctk.CTkLabel(self, text='Длина интервала', wraplength=100, font=('arial', 14),
                                   anchor=tk.CENTER)
         self.logo1.grid(row=0, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
         self.entry1 = ctk.CTkEntry(self, width=50, font=('arial', 14))
@@ -2386,9 +2452,16 @@ class DB:
 if __name__ == "__main__":
     db = DB()
     db.c.execute('''SELECT DISTINCT cow.god FROM cow''')
-    YEARS = db.c.fetchall()
-    AVAILABLE_YEARS = []
-    for i in range(len(YEARS)):
-        AVAILABLE_YEARS.append(str(YEARS[i][0]))
+    years1 = []
+    years2 = []
+    for i in db.c.fetchall():
+        years1.append(str(*i))
+    db.c.execute('''SELECT DISTINCT organization.god FROM organization''')
+    for i in db.c.fetchall():
+        years2.append(str(*i))
+    YEARS = set(years1 + years2)
+    AVAILABLE_YEARS = list(YEARS)
+    AVAILABLE_YEARS.sort()
+    del years1, years2
     app = App()
     app.mainloop()
