@@ -1995,7 +1995,7 @@ class InputValue(ctk.CTkToplevel):
         center_x = int(screen_width / 2 - window_width / 2)
         center_y = int(screen_height / 2 - window_height / 2)
         self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
-        self.transient(app)
+        self.grab_set()
         self.app = app
         self.db = db
         self.years = AVAILABLE_YEARS
@@ -2208,7 +2208,7 @@ class Grouping(ctk.CTkToplevel):
         center_x = int(screen_width / 2 - window_width / 2)
         center_y = int(screen_height / 2 - window_height / 2)
         self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
-        self.transient(app)
+        self.grab_set()
 
     def init_main(self):
         validate_cmd = self.register(self.validate_input)
