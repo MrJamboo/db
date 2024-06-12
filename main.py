@@ -10,7 +10,7 @@ from statistics import mean
 from PIL import Image
 import analytic
 import math
-
+from time import sleep
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
 
@@ -301,11 +301,11 @@ class App(ctk.CTk):
             if column_names[i] in 'idgod':
                 self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
                                   command=lambda c=column_names[i]: self.sort_tree_column(c, False))
-                self.tree.column(column_names[i], width=40, anchor=tk.W)
+                self.tree.column(column_names[i], width=40, anchor=tk.W, stretch=tk.NO)
                 continue
             self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
                               command=lambda c=column_names[i]: self.sort_tree_column(c, False))
-            self.tree.column(column_names[i], width=200, anchor=tk.CENTER)
+            self.tree.column(column_names[i], width=200, anchor=tk.CENTER, stretch=tk.NO)
 
         self.ysb = ttk.Scrollbar(self.page, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=self.ysb.set)
@@ -837,12 +837,12 @@ class App(ctk.CTk):
         self.btn6 = ctk.CTkButton(self.tabview.tab("Группировки"), width=390,
                                   text='Группы хозяйств по поголовью молочного стада '
                                        'на \n100 га с.-х. угодий, гол.', font=('Arial', 14),
-                                  command=lambda: Grouping().init_main())
+                                  command=lambda: Grouping().init_main(0))
         self.btn6.grid(row=1, column=0, padx=15, ipadx=7, ipady=7)
 
-        self.btn7 = ctk.CTkButton(self.tabview.tab("Группировки"),
-                                  text='в процессе', font=('Arial', 14),
-                                  command=lambda: Grouping().smile())
+        self.btn7 = ctk.CTkButton(self.tabview.tab("Группировки"), width=390,
+                                  text='Группы хозяйств по уровню продуктивности, кг/гол.', font=('Arial', 14),
+                                  command=lambda: Grouping().init_main(1))
         self.btn7.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
     def execute_btn1(self, condition, symbol, avg, year):
@@ -1012,8 +1012,10 @@ class App(ctk.CTk):
 
                 for items in text:
                     ws.append(items.split('///'))
-
-                columns = [CONSTANTS[i] for i in tree['columns']]
+                try:
+                    columns = [CONSTANTS[i] for i in tree['columns']]
+                except KeyError:
+                    columns = [i for i in tree['columns']]
                 ws.append(columns)
                 if selection is None:
                     for item in tree.get_children():
@@ -1074,7 +1076,7 @@ class App(ctk.CTk):
 
 
 class Table(ctk.CTkToplevel):
-    def __init__(self, table, column_names=None, year=None):
+    def __init__(self, table, column_names=None, year=None, values=None):
         super().__init__()
         if column_names is None:
             column_names = ['god', 'id_organization']
@@ -1086,17 +1088,32 @@ class Table(ctk.CTkToplevel):
         self.app = app
         self.table = table
         self.year = year
+        self.values = values
         self.protocol("WM_DELETE_WINDOW", self.on_closing) # при закрытии окна вызываем функцию
         self.create_table(column_names, self.table)
 
     def on_closing(self): # удаляем окно из словаря с открытыми окнами
-        del OPENED_TOPLEVEL_WINDOW[self.table]
-        self.app.edit_btn.configure(state=tk.DISABLED)
-        self.app.delete_btn.configure(state=tk.DISABLED)
+        try:
+            del OPENED_TOPLEVEL_WINDOW[self.table]
+        except KeyError:
+            pass
+        try:
+            self.app.edit_btn.configure(state=tk.DISABLED)
+            self.app.delete_btn.configure(state=tk.DISABLED)
+        except AttributeError:
+            pass
         self.destroy()
 
     def create_table(self, column_names, table):
-        if table in VALUES_CB[4] or table in VALUES_CB[5]:
+        if table in GROUP_MODULE_TITLES:
+            if table in GROUP_MODULE_TITLES[0]:
+                self.geometry(f'{265 + (len(column_names) - 1) * 100}x{len(GROUP_MODULE_ROWS_1) * 40 + 48}+400+100')
+            elif table in GROUP_MODULE_TITLES[1]:
+                self.geometry(f'{265 + (len(column_names) - 1) * 100}x{len(GROUP_MODULE_ROWS_2) * 40 + 48}+400+100')
+            self.title(table + f' ({self.year} г.)')
+            self.make_tree(column_names, style='GTreeview.Treeview')
+            self.show_table(self.values)
+        elif table in VALUES_CB[4] or table in VALUES_CB[5]:
             self.make_tree(column_names)
             self.db.c.execute(f'''SELECT {CONSTANTS[table]}.{f', {CONSTANTS[table]}.'.join(column_names)} 
                               FROM {CONSTANTS[table]} WHERE god = {self.app.combobox_years.get()}''')
@@ -1139,9 +1156,9 @@ class Table(ctk.CTkToplevel):
         else:
             self.geometry(f'{60 + (columns - 1) * 200}x{727}+400+100')
 
-    def make_tree(self, column_names): # создание таблицы с заголовками
+    def make_tree(self, column_names, style='Treeview'): # создание таблицы с заголовками
         self.tree = ttk.Treeview(self, columns=column_names,
-                                 height=60, show='headings')
+                                 height=60, show='headings', style=style)
 
         self.tree.tag_configure('table', background="#ededed")
         self.tree.tag_configure('table1', background="white")
@@ -1150,11 +1167,20 @@ class Table(ctk.CTkToplevel):
             if column_names[i] in 'idgod':
                 self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
                                   command=lambda c=column_names[i]: self.sort_tree_column(c, False))
-                self.tree.column(column_names[i], width=40, anchor=tk.W)
+                self.tree.column(column_names[i], width=40, anchor=tk.W, stretch=tk.NO)
                 continue
-            self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
-                              command=lambda c=column_names[i]: self.sort_tree_column(c, False))
-            self.tree.column(column_names[i], width=200, anchor=tk.CENTER)
+            try:
+                self.tree.heading(column_names[i], text=CONSTANTS[column_names[i]],
+                                  command=lambda c=column_names[i]: self.sort_tree_column(c, False))
+            except KeyError:
+                self.tree.heading(column_names[i], text=column_names[i],
+                                  command=lambda c=column_names[i]: self.sort_tree_column(c, False))
+                if 'Показатель' in column_names[i]:
+                    self.tree.column(column_names[i], width=250, anchor=tk.CENTER, stretch=tk.NO)
+                else:
+                    self.tree.column(column_names[i], width=100, anchor=tk.CENTER, stretch=tk.NO)
+                continue
+            self.tree.column(column_names[i], width=200, anchor=tk.CENTER, stretch=tk.NO)
 
         ysb = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=ysb.set)
@@ -1186,12 +1212,13 @@ class Table(ctk.CTkToplevel):
             self.app.fk = self.app.table_row_values[-1]
         else:
             self.app.fk = None
-        if self.app.last_choice not in VALUES_CB_CALCULATE:
-            self.app.edit_btn.configure(state=tk.NORMAL)
-            self.app.delete_btn.configure(state=tk.NORMAL)
-        else:
-            self.app.edit_btn.configure(state=tk.DISABLED)
-            self.app.delete_btn.configure(state=tk.DISABLED)
+        if self.app.segments_btn.get() in 'Таблицы':
+            if self.app.last_choice not in VALUES_CB_CALCULATE and self.app.last_choice not in GROUP_MODULE_TITLES:
+                self.app.edit_btn.configure(state=tk.NORMAL)
+                self.app.delete_btn.configure(state=tk.NORMAL)
+            else:
+                self.app.edit_btn.configure(state=tk.DISABLED)
+                self.app.delete_btn.configure(state=tk.DISABLED)
 
     def show_table(self, values): # заполнение и вывод значений столбцов на экран
         flag = True
@@ -2201,8 +2228,11 @@ class Grouping(ctk.CTkToplevel):
         super().__init__()
         self.title('Параметры группировки')
         self.resizable(False, False)
+        self.transient(app)
+        self.app = app
+        self.db = db
         window_width = 300
-        window_height = 150
+        window_height = 190
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
         center_x = int(screen_width / 2 - window_width / 2)
@@ -2210,32 +2240,42 @@ class Grouping(ctk.CTkToplevel):
         self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
         self.grab_set()
 
-    def init_main(self):
+    def init_main(self, number):
         validate_cmd = self.register(self.validate_input)
         self.logo1 = ctk.CTkLabel(self, text='Длина интервала', wraplength=100, font=('arial', 14),
                                   anchor=tk.CENTER)
-        self.logo1.grid(row=0, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.logo1.grid(row=1, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
         self.entry1 = ctk.CTkEntry(self, width=50, font=('arial', 14))
-        self.entry1.grid(row=0, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.entry1.grid(row=1, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
 
         self.logo2 = ctk.CTkLabel(self, text='Количество групп', wraplength=100, font=('arial', 14),
                                   anchor=tk.CENTER)
-        self.logo2.grid(row=1, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.logo2.grid(row=2, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
         self.entry2 = ctk.CTkEntry(self, width=50, font=('arial', 14), validate='key',
                                    validatecommand=(validate_cmd, '%P'))
-        self.entry2.grid(row=1, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.entry2.grid(row=2, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
         self.checkbox = ctk.CTkCheckBox(self, text='По формуле\n Стерджеса', onvalue=1, offvalue=0,
                                         command=self.insert_sturges, font=('arial', 13))
-        self.checkbox.grid(row=1, column=2, padx=(15, 0), pady=(15, 0), sticky='w')
-        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.group_data)
-        self.btn_ok.place(x=210, y=117)
+        self.checkbox.grid(row=2, column=2, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.logo3 = ctk.CTkLabel(self, text='Год', wraplength=100, font=('arial', 14),
+                                  anchor=tk.CENTER)
+        self.logo3.grid(row=0, column=0, padx=(15, 0), pady=(15, 0), sticky='nsew')
+        self.combobox = ctk.CTkComboBox(self, width=70, values=AVAILABLE_YEARS, state='readonly',
+                                        command=self.insert_sturges)
+        self.combobox.grid(row=0, column=1, columnspan=2, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.combobox.set(AVAILABLE_YEARS[0])
+        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=lambda: self.group_data(number))
+        self.btn_ok.place(x=210, y=157)
         self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
-        self.btn_cancel.place(x=120, y=117)
+        self.btn_cancel.place(x=120, y=157)
 
-    def insert_sturges(self):
+    def insert_sturges(self, event=None):
         if self.checkbox.get():
+            self.entry2.configure(state=tk.NORMAL)
+            self.db.c.execute(f'''SELECT id FROM organization WHERE god = {int(self.combobox.get())}''')
+            count_org = len(self.db.c.fetchall())
             self.entry2.delete(0, tk.END)
-            self.entry2.insert(0, 1 + int(math.log(57, 2)))
+            self.entry2.insert(0, 1 + int(math.log(count_org, 2)))
             self.entry2.configure(state=tk.DISABLED)
         else:
             self.entry2.configure(state=tk.NORMAL)
@@ -2244,69 +2284,14 @@ class Grouping(ctk.CTkToplevel):
     def validate_input(self, new_text):
         return len(new_text) <= 2
 
-    def group_data(self):
+    def group_data(self, number):
         interval = int(self.entry1.get())
         groups_count = int(self.entry2.get())
-        analytic.grouping(interval, groups_count)
-
-    def smile(self):
-        import turtle
-
-        # Настройки окна
-        screen = turtle.Screen()
-        screen.setup(width=600, height=600)
-        screen.bgcolor("skyblue")
-
-        # Функция для рисования круга
-        def draw_circle(turtle, color, radius, x, y):
-            turtle.penup()
-            turtle.color(color)
-            turtle.goto(x, y)
-            turtle.pendown()
-            turtle.begin_fill()
-            turtle.circle(radius)
-            turtle.end_fill()
-            turtle.penup()
-
-        # Рисуем голову
-        head = turtle.Turtle()
-        draw_circle(head, "yellow", 100, 0, -100)
-
-        # Функция для рисования глаза
-        def draw_eye(turtle, color, radius, x, y):
-            turtle.penup()
-            turtle.color(color)
-            turtle.goto(x, y)
-            turtle.pendown()
-            turtle.begin_fill()
-            turtle.circle(radius)
-            turtle.end_fill()
-            turtle.penup()
-
-        # Рисуем глаза
-        eye = turtle.Turtle()
-        draw_eye(eye, "white", 15, -30, 20)
-        draw_eye(eye, "white", 15, 30, 20)
-        draw_eye(eye, "black", 5, -30, 30)
-        draw_eye(eye, "black", 5, 30, 30)
-
-        # Рисуем рот
-        mouth = turtle.Turtle()
-        mouth.width(8)
-        mouth.color("black")
-        mouth.penup()
-        mouth.goto(-40, -40)
-        mouth.pendown()
-        mouth.right(90)
-        mouth.circle(40, 180)
-
-        # Спрятать черепашку
-        head.hideturtle()
-        eye.hideturtle()
-        mouth.hideturtle()
-
-        # Закрыть окно при клике
-        screen.exitonclick()
+        god = int(self.combobox.get())
+        self.destroy()
+        column_names, values = analytic.grouping(interval, groups_count, number, god)
+        table = GROUP_MODULE_TITLES[number]
+        Table(table, column_names, god, values)
 
 
 class FindData(ctk.CTkToplevel):
@@ -2464,4 +2449,6 @@ if __name__ == "__main__":
     AVAILABLE_YEARS.sort()
     del years1, years2
     app = App()
+    style = ttk.Style()
+    style.configure("GTreeview.Treeview", rowheight=40)
     app.mainloop()
