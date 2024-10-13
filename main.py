@@ -11,7 +11,7 @@ from PIL import Image
 import analytic
 import math
 import copy
-
+#xf
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
 
