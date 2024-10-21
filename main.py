@@ -2447,8 +2447,8 @@ class Correlation(ctk.CTkToplevel):
         self.transient(app)
         self.app = app
         self.db = db
-        window_width = 1600
-        window_height = 800
+        window_width = 650
+        window_height = 810
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
         center_x = int(screen_width / 2 - window_width / 2)
@@ -2461,35 +2461,64 @@ class Correlation(ctk.CTkToplevel):
                                  4:[]}
 
     def init_main(self):
+        self.page = ctk.CTkFrame(self, fg_color='#dbdbdb', width=50, height=50, corner_radius=0)  # dbdbdb
+        self.page.grid(row=0, column=0, columnspan=4, sticky='we')
 
         self.logo1 = ctk.CTkLabel(self, text='Год', wraplength=100, font=('arial', 14),
-                                  anchor=tk.CENTER)
-        self.logo1.grid(row=0, column=0, padx=(15, 0), pady=(15, 0), sticky='nsew')
-        self.combobox1 = ctk.CTkComboBox(self, width=70, values=AVAILABLE_YEARS, state='readonly')
-        self.combobox1.grid(row=0, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
+                                  anchor=tk.CENTER, bg_color='#dbdbdb')
+        self.logo1.place(x=15, y=12.5)
+        self.combobox1 = ctk.CTkComboBox(self, width=70, values=AVAILABLE_YEARS, state='readonly', bg_color='#dbdbdb')
+        self.combobox1.place(x=50, y=12.5)
         self.combobox1.set(AVAILABLE_YEARS[0])
         
-        self.logo1 = ctk.CTkLabel(self, text='Вид', wraplength=100, font=('arial', 14),
-                                  anchor=tk.CENTER)
-        self.logo1.grid(row=0, column=2, padx=(15, 0), pady=(15, 0), sticky='w')
-        self.combobox2 = ctk.CTkComboBox(self, width=140, values=TYPE_CORRELATION_REGRESS, state='readonly')
-        self.combobox2.grid(row=0, column=3, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.logo2 = ctk.CTkLabel(self, text='Вид', wraplength=100, font=('arial', 14),
+                                  anchor=tk.CENTER, bg_color='#dbdbdb')
+        self.logo2.place(x=150, y=12.5)
+        self.combobox2 = ctk.CTkComboBox(self, width=140, values=TYPE_CORRELATION_REGRESS, state='readonly', bg_color='#dbdbdb')
+        self.combobox2.place(x=190, y=12.5)
         self.combobox2.set(TYPE_CORRELATION_REGRESS[0])
-        
 
-        self.logo2 = ctk.CTkLabel(self, text='Y', wraplength=100, font=('arial', 14),
+        self.logo3 = ctk.CTkLabel(self, text='Y', wraplength=100, font=('Times New Roman', 20),
                                   anchor=tk.CENTER)
-        self.logo2.grid(row=1, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.logo3.grid(row=1, column=0, sticky='nsew', columnspan=2)
         
-        self.logo3 = ctk.CTkLabel(self, text='X', wraplength=100, font=('arial', 14),
+        self.logo4 = ctk.CTkLabel(self, text='X', wraplength=100, font=('Times New Roman', 20),
                                   anchor=tk.CENTER)
-        self.logo3.grid(row=1, column=2, padx=(15, 0), pady=(15, 0), sticky='w')
+        self.logo4.grid(row=1, column=2, sticky='nsew', columnspan=2)
+
+        self.radio_var = tk.IntVar(value=0)  # Значение по умолчанию
+        self.radiobutton = {}
+
+        self.selected_radiobutton = 0
+
+        for i in range(len(CORRELATION_REGRESS_COLUMNS)):
+            self.radiobutton[i] = ctk.CTkRadioButton(self, text=CORRELATION_REGRESS_COLUMNS[i], variable=self.radio_var,
+                                                     value=i, command=self.checkbox_check)
+            self.radiobutton[i].grid(row=i+2, column=0, padx=(15, 0), pady=(5, 0), sticky='w', columnspan=2)
+
+        self.checkbox = {}
+
+        for i in range(len(CORRELATION_REGRESS_COLUMNS)):
+            self.checkbox[i] = ctk.CTkCheckBox(self, text=CORRELATION_REGRESS_COLUMNS[i], onvalue=1, offvalue=0)
+            self.checkbox[i].grid(row=i + 2, column=2, padx=(15, 15), pady=(5, 0), sticky='w', columnspan=2)
+
+        self.checkbox[0].configure(state=tk.DISABLED)
 
 
-        # self.btn_ok = ctk.CTkButton(self, width=85, text='Применить')
-        # self.btn_ok.place(x=240, y=237)
-        # self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
-        # self.btn_cancel.place(x=150, y=237)
+        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', bg_color='#dbdbdb')
+        self.btn_ok.place(x=550, y=12.5)
+        self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy, bg_color='#dbdbdb')
+        self.btn_cancel.place(x=460, y=12.5)
+
+    def checkbox_check(self):
+
+        self.checkbox[self.selected_radiobutton].configure(state=tk.NORMAL)
+        self.selected_radiobutton = self.radio_var.get()
+
+        self.checkbox[self.radio_var.get()].deselect()
+        self.checkbox[self.radio_var.get()].configure(state=tk.DISABLED)
+
+
 
     def refresh_massive_columns(self, name, combobox):
         if combobox ==3:
