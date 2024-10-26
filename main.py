@@ -1073,18 +1073,16 @@ class App(ctk.CTk):
         textbox.configure(state=tk.DISABLED)
 
     def refresh_years(self):
-        self.db.c.execute('''SELECT DISTINCT cow.god FROM cow''')
-        years1 = []
-        years2 = []
-        for i in self.db.c.fetchall():
-            years1.append(str(*i))
         self.db.c.execute('''SELECT DISTINCT organization.god FROM organization''')
+        AVAILABLE_YEARS = []
         for i in self.db.c.fetchall():
-            years2.append(str(*i))
-        YEARS = set(years1 + years2)
-        AVAILABLE_YEARS = list(YEARS)
+            AVAILABLE_YEARS.append(str(*i))
         AVAILABLE_YEARS.sort()
-        del years1, years2
+        try:
+            self.combobox_years.configure(values=AVAILABLE_YEARS)
+        except AttributeError:
+            pass
+
 
 
 class Table(ctk.CTkToplevel):
