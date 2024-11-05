@@ -1084,7 +1084,6 @@ class App(ctk.CTk):
             pass
 
 
-
 class Table(ctk.CTkToplevel):
     def __init__(self, table, column_names=None, year=None, values=None):
         super().__init__()
@@ -1301,7 +1300,7 @@ class Table(ctk.CTkToplevel):
             self.size(len(calc_data[0]), len(calc_data[1]))
 
 
-class AddData(ctk.CTkToplevel):                         #НЕ ОБНОВЛЯЕТСЯ СПИСОК ДОСТУПНЫХ ГОДОВ + РЕДАК + УДАЛЕНИЕ
+class AddData(ctk.CTkToplevel):
     def __init__(self):
         super().__init__()
         self.title('Добавить данные')
@@ -2455,8 +2454,7 @@ class Correlation(ctk.CTkToplevel):
         self.grab_set()
 
         self.copied_columns = copy.deepcopy(CORRELATION_REGRESS_COLUMNS)
-        self.selected_columns = {3:[],
-                                 4:[]}
+        self.selected_columns = {}
 
     def init_main(self):
         self.page = ctk.CTkFrame(self, fg_color='#dbdbdb', width=50, height=50, corner_radius=0)  # dbdbdb
@@ -2490,18 +2488,41 @@ class Correlation(ctk.CTkToplevel):
         self.selected_radiobutton = 0
 
         for i in range(len(CORRELATION_REGRESS_COLUMNS)):
-            self.radiobutton[i] = ctk.CTkRadioButton(self, text=CORRELATION_REGRESS_COLUMNS[i], variable=self.radio_var,
+            text = CORRELATION_REGRESS_COLUMNS[i]
+            if len(text) > 38:
+                for j in range(len(text)):
+                    try:
+                        if text[37 - j].isspace():
+                            text = text[:37 - j] + '\n' + text[38 - j:]
+                            break
+                        elif text[37 + j].isspace():
+                            text = text[:37 + j] + '\n' + text[38 + j:]
+                            break
+                    except IndexError:
+                        pass
+            self.radiobutton[i] = ctk.CTkRadioButton(self, text=text, variable=self.radio_var,
                                                      value=i, command=self.checkbox_check)
             self.radiobutton[i].grid(row=i+2, column=0, padx=(15, 0), pady=(5, 0), sticky='w', columnspan=2)
 
         self.checkbox = {}
 
         for i in range(len(CORRELATION_REGRESS_COLUMNS)):
-            self.checkbox[i] = ctk.CTkCheckBox(self, text=CORRELATION_REGRESS_COLUMNS[i], onvalue=1, offvalue=0)
+            text = CORRELATION_REGRESS_COLUMNS[i]
+            if len(text) > 39:
+                for j in range(len(text)):
+                    try:
+                        if text[37 - j].isspace():
+                            text = text[:37 - j] + '\n' + text[38 - j:]
+                            break
+                        elif text[37 + j].isspace():
+                            text = text[:37 + j] + '\n' + text[38 + j:]
+                            break
+                    except IndexError:
+                        pass
+            self.checkbox[i] = ctk.CTkCheckBox(self, text=text, onvalue=CORRELATION_REGRESS_COLUMNS[i], offvalue=0)
             self.checkbox[i].grid(row=i + 2, column=2, padx=(15, 15), pady=(5, 0), sticky='w', columnspan=2)
 
         self.checkbox[0].configure(state=tk.DISABLED)
-
 
         self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', bg_color='#dbdbdb')
         self.btn_ok.place(x=550, y=12.5)
@@ -2509,41 +2530,12 @@ class Correlation(ctk.CTkToplevel):
         self.btn_cancel.place(x=460, y=12.5)
 
     def checkbox_check(self):
-
         self.checkbox[self.selected_radiobutton].configure(state=tk.NORMAL)
         self.selected_radiobutton = self.radio_var.get()
-
         self.checkbox[self.radio_var.get()].deselect()
         self.checkbox[self.radio_var.get()].configure(state=tk.DISABLED)
 
 
-
-    def refresh_massive_columns(self, name, combobox):
-        if combobox ==3:
-            if len(self.selected_columns[3]) == 0:
-                self.selected_columns[3].append(name)
-                idx = self.copied_columns.index(name)
-                del self.copied_columns[idx]
-            else:
-                self.selected_columns[3].append(name)
-                self.copied_columns.append(self.selected_columns[3][0])
-                del self.selected_columns[3][0]
-                idx = self.copied_columns.index(name)
-                del self.copied_columns[idx]
-        else:
-            if len(self.selected_columns[4]) == 0:
-                self.selected_columns[4].append(name)
-                idx = self.copied_columns.index(name)
-                del self.copied_columns[idx]
-            else:
-                self.selected_columns[4].append(name)
-                self.copied_columns.append(self.selected_columns[4][0])
-                del self.selected_columns[4][0]
-                idx = self.copied_columns.index(name)
-                del self.copied_columns[idx]
-
-        self.combobox3.configure(values=self.copied_columns)
-        self.combobox4.configure(values=self.copied_columns)
 
         
 class DB:
