@@ -860,7 +860,7 @@ class App(ctk.CTk):
         self.btn7.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
         self.btn8 = ctk.CTkButton(self.tabview.tab("Группировки"), width=393,
-                                  text='Корреляция', font=('Arial', 14),
+                                  text='Корреляционно-регрессионный анализ', font=('Arial', 14),
                                   command=lambda: Correlation().init_main())
         self.btn8.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
