@@ -1537,7 +1537,6 @@ class AddData(ctk.CTkToplevel):
             if self.optionmenu.get() in 'Субъекты':
                 string = self.entry1.get()
                 string = string.strip()
-                print(string + '1')
                 if len(string) == 0:
                     raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(
@@ -2241,7 +2240,7 @@ class Grouping(ctk.CTkToplevel):
         self.app = app
         self.db = db
         window_width = 300
-        window_height = 190
+        window_height = 140
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
         center_x = int(screen_width / 2 - window_width / 2)
@@ -2250,52 +2249,31 @@ class Grouping(ctk.CTkToplevel):
         self.grab_set()
 
     def init_main(self, number):
-        validate_cmd = self.register(self.validate_input)
         self.logo1 = ctk.CTkLabel(self, text='Длина интервала', wraplength=100, font=('arial', 14),
                                   anchor=tk.CENTER)
         self.logo1.grid(row=1, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
         self.entry1 = ctk.CTkEntry(self, width=50, font=('arial', 14))
         self.entry1.grid(row=1, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
 
-        self.logo2 = ctk.CTkLabel(self, text='Количество групп', wraplength=100, font=('arial', 14),
-                                  anchor=tk.CENTER)
-        self.logo2.grid(row=2, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
-        self.entry2 = ctk.CTkEntry(self, width=50, font=('arial', 14), validate='key',
-                                   validatecommand=(validate_cmd, '%P'))
-        self.entry2.grid(row=2, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
-        self.checkbox = ctk.CTkCheckBox(self, text='По формуле\n Стерджеса', onvalue=1, offvalue=0,
-                                        command=self.insert_sturges, font=('arial', 13))
-        self.checkbox.grid(row=2, column=2, padx=(15, 0), pady=(15, 0), sticky='w')
         self.logo3 = ctk.CTkLabel(self, text='Год', wraplength=100, font=('arial', 14),
                                   anchor=tk.CENTER)
         self.logo3.grid(row=0, column=0, padx=(15, 0), pady=(15, 0), sticky='nsew')
-        self.combobox = ctk.CTkComboBox(self, width=70, values=AVAILABLE_YEARS, state='readonly',
-                                        command=self.insert_sturges)
+        self.combobox = ctk.CTkComboBox(self, width=70, values=AVAILABLE_YEARS, state='readonly')
         self.combobox.grid(row=0, column=1, columnspan=2, padx=(15, 0), pady=(15, 0), sticky='w')
         self.combobox.set(AVAILABLE_YEARS[0])
         self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=lambda: self.group_data(number))
-        self.btn_ok.place(x=210, y=157)
+        self.btn_ok.place(x=210, y=107)
         self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
-        self.btn_cancel.place(x=120, y=157)
+        self.btn_cancel.place(x=120, y=107)
 
-    def insert_sturges(self, event=None):
-        if self.checkbox.get():
-            self.entry2.configure(state=tk.NORMAL)
-            self.db.c.execute(f'''SELECT id FROM organization WHERE god = {int(self.combobox.get())}''')
-            count_org = len(self.db.c.fetchall())
-            self.entry2.delete(0, tk.END)
-            self.entry2.insert(0, 1 + int(math.log(count_org, 2)))
-            self.entry2.configure(state=tk.DISABLED)
-        else:
-            self.entry2.configure(state=tk.NORMAL)
-            self.entry2.delete(0, tk.END)
-
-    def validate_input(self, new_text):
-        return len(new_text) <= 2
+    def get_sturges(self, event=None):
+        self.db.c.execute(f'''SELECT id FROM organization WHERE god = {int(self.combobox.get())}''')
+        count_org = len(self.db.c.fetchall())
+        return (1 + int(math.log(count_org, 2)))
 
     def group_data(self, number):
         interval = int(self.entry1.get())
-        groups_count = int(self.entry2.get())
+        groups_count = self.get_sturges()
         god = int(self.combobox.get())
         self.destroy()
         column_names, values = analytic.grouping(interval, groups_count, number, god)
