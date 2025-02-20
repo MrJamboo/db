@@ -1,4 +1,5 @@
 import tkinter as tk
+from time import sleep
 from tkinter import ttk
 from tkinter import filedialog
 from openpyxl import Workbook, load_workbook
@@ -853,7 +854,7 @@ class App(ctk.CTk):
         self.btn7.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
         self.btn8 = ctk.CTkButton(self.tabview.tab("Группировки"), width=393,
-                                  text='Корреляция', font=('Arial', 14),
+                                  text='Корреляционно-регрессионый анализ', font=('Arial', 14),
                                   command=lambda: Correlation().init_main())
         self.btn8.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
@@ -2241,7 +2242,7 @@ class Grouping(ctk.CTkToplevel):
         self.app = app
         self.db = db
         window_width = 300
-        window_height = 190
+        window_height = 150
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
         center_x = int(screen_width / 2 - window_width / 2)
@@ -2251,11 +2252,6 @@ class Grouping(ctk.CTkToplevel):
 
     def init_main(self, number):
         validate_cmd = self.register(self.validate_input)
-        self.logo1 = ctk.CTkLabel(self, text='Длина интервала', wraplength=100, font=('arial', 14),
-                                  anchor=tk.CENTER)
-        self.logo1.grid(row=1, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
-        self.entry1 = ctk.CTkEntry(self, width=50, font=('arial', 14))
-        self.entry1.grid(row=1, column=1, padx=(15, 0), pady=(15, 0), sticky='w')
 
         self.logo2 = ctk.CTkLabel(self, text='Количество групп', wraplength=100, font=('arial', 14),
                                   anchor=tk.CENTER)
@@ -2274,9 +2270,9 @@ class Grouping(ctk.CTkToplevel):
         self.combobox.grid(row=0, column=1, columnspan=2, padx=(15, 0), pady=(15, 0), sticky='w')
         self.combobox.set(AVAILABLE_YEARS[0])
         self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=lambda: self.group_data(number))
-        self.btn_ok.place(x=210, y=157)
+        self.btn_ok.place(x=210, y=117)
         self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy)
-        self.btn_cancel.place(x=120, y=157)
+        self.btn_cancel.place(x=120, y=117)
 
     def insert_sturges(self, event=None):
         if self.checkbox.get():
@@ -2294,9 +2290,16 @@ class Grouping(ctk.CTkToplevel):
         return len(new_text) <= 2
 
     def group_data(self, number):
-        interval = int(self.entry1.get())
         groups_count = int(self.entry2.get())
         god = int(self.combobox.get())
+        if number == 0:
+            _interval = analytic.make_calculations(VALUES_CB_CALCULATE[5], god)
+        elif number == 1:
+            _interval = analytic.make_calculations(VALUES_CB_CALCULATE[0], god)
+        m = _interval[1][0][1]
+        for i in _interval[1]:
+            m = int(max(i[1], m))
+        interval = m // groups_count
         self.destroy()
         column_names, values = analytic.grouping(interval, groups_count, number, god)
         table = GROUP_MODULE_TITLES[number]
@@ -2453,12 +2456,10 @@ class Correlation(ctk.CTkToplevel):
         self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
         self.grab_set()
 
-        self.copied_columns = copy.deepcopy(CORRELATION_REGRESS_COLUMNS)
-        self.selected_columns = {}
-
     def init_main(self):
-        self.page = ctk.CTkFrame(self, fg_color='#dbdbdb', width=50, height=50, corner_radius=0)  # dbdbdb
-        self.page.grid(row=0, column=0, columnspan=4, sticky='we')
+        self.frame = ctk.CTkFrame(self, fg_color='#dbdbdb', width=50, height=50, corner_radius=0)  # dbdbdb
+        self.frame.grid(row=0, column=0, columnspan=5, sticky='we')
+        self.grid_columnconfigure(0, weight=1)
 
         self.logo1 = ctk.CTkLabel(self, text='Год', wraplength=100, font=('arial', 14),
                                   anchor=tk.CENTER, bg_color='#dbdbdb')
@@ -2524,7 +2525,7 @@ class Correlation(ctk.CTkToplevel):
 
         self.checkbox[0].configure(state=tk.DISABLED)
 
-        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', bg_color='#dbdbdb')
+        self.btn_ok = ctk.CTkButton(self, width=85, text='Применить', command=self.make_correlation, bg_color='#dbdbdb')
         self.btn_ok.place(x=550, y=12.5)
         self.btn_cancel = ctk.CTkButton(self, width=85, text='Отмена', command=self.destroy, bg_color='#dbdbdb')
         self.btn_cancel.place(x=460, y=12.5)
@@ -2535,9 +2536,16 @@ class Correlation(ctk.CTkToplevel):
         self.checkbox[self.radio_var.get()].deselect()
         self.checkbox[self.radio_var.get()].configure(state=tk.DISABLED)
 
+    def make_correlation(self):
+        data_for_correlation = {'X': [], 'Y': []}
+        selected_columns = {'X': [], 'Y': []}
+        selected_columns['X'].append(CORRELATION_REGRESS_COLUMNS[self.radio_var.get()])
+        for i in range(len(CORRELATION_REGRESS_COLUMNS)):
+            if self.checkbox[i].get():
+                selected_columns['Y'].append(self.checkbox[i].get())
 
 
-        
+
 class DB:
     def __init__(self):
         self.conn = sqlite3.connect('db.db')
