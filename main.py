@@ -13,7 +13,6 @@ import analytic
 import math
 import copy
 
-
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
 
@@ -115,7 +114,7 @@ class App(ctk.CTk):
         self.last_choice = None
         self.table_row_values = None
 
-        self.page = ctk.CTkFrame(self, fg_color='#ebebeb') #ebebeb
+        self.page = ctk.CTkFrame(self, fg_color='#ebebeb')  # ebebeb
         self.page.grid(row=1, column=0, rowspan=11, columnspan=5, padx=30, pady=30, sticky='nsew')
         self.open_bg_logo()
 
@@ -124,14 +123,15 @@ class App(ctk.CTk):
         self.page.grid_rowconfigure(0, weight=1)
 
         self.logo1 = ctk.CTkLabel(self.window_1, text='Выберите таблицу', anchor=tk.CENTER,
-                                 width=320, font=('Arial', 15))
+                                  width=320, font=('Arial', 15))
         self.logo1.grid(row=0, column=0, columnspan=2, padx=(0, 0), pady=(15, 8))
 
         self.optionmenu1 = ctk.CTkOptionMenu(self.window_1, width=210, dynamic_resizing=False,
-                                            values=VALUES_CB + VALUES_CB_CALCULATE, command=self.make_widgets)
+                                             values=VALUES_CB + VALUES_CB_CALCULATE, command=self.make_widgets)
         self.optionmenu1.grid(row=1, column=0, columnspan=2, padx=(15, 0), pady=0, sticky='w')
 
-        self.checkbox = ctk.CTkCheckBox(self.window_1, text='Открыть в отдельном окне', command=self.is_checkbox_selected)
+        self.checkbox = ctk.CTkCheckBox(self.window_1, text='Открыть в отдельном окне',
+                                        command=self.is_checkbox_selected)
         self.checkbox.grid(row=2, column=0, columnspan=2, padx=(15, 0), pady=(10, 0), sticky='w')
         self.is_checkbox_selected()
 
@@ -161,9 +161,10 @@ class App(ctk.CTk):
         self.export_btn = ctk.CTkButton(self.window_1, text='Экспорт', anchor=tk.W, state=tk.DISABLED,
                                         command=lambda: self.export_to_excel(self.table.split('\n'), self.tree))
         self.export_btn.grid(row=7, column=0, padx=(15, 0), pady=(30, 0), sticky='w')
-        self.export_selected_btn = ctk.CTkButton(self.window_1, text='Экспорт выбранного', anchor=tk.W, state=tk.DISABLED,
-                                                command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
-                                                selection=self.tree.selection()))
+        self.export_selected_btn = ctk.CTkButton(self.window_1, text='Экспорт выбранного', anchor=tk.W,
+                                                 state=tk.DISABLED,
+                                                 command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                                                      selection=self.tree.selection()))
         self.export_selected_btn.grid(row=7, column=1, padx=(0, 15), pady=(30, 0), sticky='e')
 
     def delete_data(self):
@@ -207,22 +208,22 @@ class App(ctk.CTk):
             self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
             column_names = [i[1] for i in self.db.c.fetchall()]
             self.checkbox1 = ctk.CTkCheckBox(self.window_2, width=285, text=CONSTANTS[column_names[1]],
-                                            onvalue=CONSTANTS[column_names[1]], offvalue=0)
+                                             onvalue=CONSTANTS[column_names[1]], offvalue=0)
             self.checkbox1.grid(row=1, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
             self.checkbox2 = ctk.CTkCheckBox(self.window_2, width=285, text=CONSTANTS[column_names[2]],
-                                            onvalue=CONSTANTS[column_names[2]], offvalue=0)
+                                             onvalue=CONSTANTS[column_names[2]], offvalue=0)
             self.checkbox2.grid(row=2, column=0, padx=(15, 15), pady=(15, 0), sticky='w')
             self.checkbox3 = ctk.CTkCheckBox(self.window_2, width=285, text=CONSTANTS[column_names[3]],
-                                            onvalue=CONSTANTS[column_names[3]], offvalue=0)
+                                             onvalue=CONSTANTS[column_names[3]], offvalue=0)
             self.checkbox3.grid(row=3, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
             self.checkbox4 = ctk.CTkCheckBox(self.window_2, width=285, text=CONSTANTS[column_names[4]],
-                                            onvalue=CONSTANTS[column_names[4]], offvalue=0)
+                                             onvalue=CONSTANTS[column_names[4]], offvalue=0)
             self.checkbox4.grid(row=4, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
             self.checkbox5 = ctk.CTkCheckBox(self.window_2, width=285, text=CONSTANTS[column_names[5]],
-                                            onvalue=CONSTANTS[column_names[5]], offvalue=0)
+                                             onvalue=CONSTANTS[column_names[5]], offvalue=0)
             self.checkbox5.grid(row=5, column=0, padx=(15, 0), pady=(15, 0), sticky='w')
             self.checkbox6 = ctk.CTkCheckBox(self.window_2, width=285, text=CONSTANTS[column_names[6]],
-                                            onvalue=CONSTANTS[column_names[6]], offvalue=0)
+                                             onvalue=CONSTANTS[column_names[6]], offvalue=0)
             self.checkbox6.grid(row=6, column=0, padx=(15, 0), pady=(15, 15), sticky='w')
             self.checkbox1.select()
             self.checkbox2.select()
@@ -294,7 +295,7 @@ class App(ctk.CTk):
         else:
             return None
 
-    def make_tree(self, column_names): # создание таблицы с заголовками
+    def make_tree(self, column_names):  # создание таблицы с заголовками
         if self.segments_btn.get() == 'Таблицы':
             self.close_btn.configure(state=tk.NORMAL)
             if self.tree is not None:
@@ -334,7 +335,7 @@ class App(ctk.CTk):
                 self.delete_btn.configure(state=tk.DISABLED)
                 self.edit_btn.configure(state=tk.DISABLED)
 
-    def change_foreign_key(self, lst, table): # замена внешних ключей
+    def change_foreign_key(self, lst, table):  # замена внешних ключей
         if table != 'Субъекты':
             if CONSTANTS[table] in 'cowmilk':
                 name = TABLES[-1]
@@ -492,7 +493,8 @@ class App(ctk.CTk):
             result = []
             for i in range(len(data_milk)):
                 try:
-                    calc = round((data_milk2[i][1] / data_milk3[i][1] * 1000) - (data_milk[i][1] / data_milk3[i][1] * 1000), 2)
+                    calc = round(
+                        (data_milk2[i][1] / data_milk3[i][1] * 1000) - (data_milk[i][1] / data_milk3[i][1] * 1000), 2)
                     result.append((data_milk[i][0], calc, data_milk[i][2]))
                 except ZeroDivisionError:
                     result.append((data_milk[i][0], 0, data_milk[i][2]))
@@ -701,7 +703,7 @@ class App(ctk.CTk):
                           {table}.{column_names[2]} FROM {table} ORDER BY {column_names[-1]}''')
         return self.db.c.fetchall()
 
-    def show_table(self, values): # заполнение и вывод значений столбцов на экран
+    def show_table(self, values):  # заполнение и вывод значений столбцов на экран
         flag = True
         for r in values:
             if flag:
@@ -711,7 +713,7 @@ class App(ctk.CTk):
                 self.tree.insert('', tk.END, values=r)
                 flag = True
 
-    def close_table(self): # для таблицы внутри главного окна
+    def close_table(self):  # для таблицы внутри главного окна
         self.close_btn.configure(state=tk.DISABLED)
         self.edit_btn.configure(state=tk.DISABLED)
         self.delete_btn.configure(state=tk.DISABLED)
@@ -764,11 +766,11 @@ class App(ctk.CTk):
                     self.make_tree(calc_data[0])
                     self.show_table(calc_data[1])
             else:
-                if table not in OPENED_TOPLEVEL_WINDOW: # проверка, открыто ли окно, если нет, то открываем
+                if table not in OPENED_TOPLEVEL_WINDOW:  # проверка, открыто ли окно, если нет, то открываем
                     self.toplevel_window = Table(table)
-                    OPENED_TOPLEVEL_WINDOW[table] = self.toplevel_window # заносим новое окно в словарь
+                    OPENED_TOPLEVEL_WINDOW[table] = self.toplevel_window  # заносим новое окно в словарь
                 else:
-                    self.toplevel_window = OPENED_TOPLEVEL_WINDOW[table] # если окно существует, фокусируемся на него
+                    self.toplevel_window = OPENED_TOPLEVEL_WINDOW[table]  # если окно существует, фокусируемся на него
                     self.toplevel_window.focus()
         else:
             if table not in OPENED_TOPLEVEL_WINDOW:  # проверка, открыто ли окно, если нет, то открываем
@@ -809,32 +811,37 @@ class App(ctk.CTk):
         self.page.grid_rowconfigure(0, weight=1)
 
         self.logo1 = ctk.CTkLabel(self.tabview.tab("Запросы"), text='Выберите запрос', anchor=tk.CENTER,
-                                 width=320, font=('Arial', 15))
+                                  width=320, font=('Arial', 15))
         self.logo1.grid(row=0, column=0, columnspan=1, padx=(0, 0), pady=(5, 10))
 
-        self.btn1 = ctk.CTkButton(self.tabview.tab("Запросы"), text='Количество сельскохозяйственных организаций региона,\n'
-                                                  'имеющих среднегодовой удой >/< n уровня', font=('Arial', 14),
-                                 command=lambda: InputValue().init_entry1())
+        self.btn1 = ctk.CTkButton(self.tabview.tab("Запросы"),
+                                  text='Количество сельскохозяйственных организаций региона,\n'
+                                       'имеющих среднегодовой удой >/< n уровня', font=('Arial', 14),
+                                  command=lambda: InputValue().init_entry1())
         self.btn1.grid(row=1, column=0, padx=15, ipadx=7, ipady=7)
 
-        self.btn2 = ctk.CTkButton(self.tabview.tab("Запросы"), text='Количество сельскохозяйственных организаций региона,\n'
-                                                  'в которых поголовье молочного стада >/< n гол. \n'
-                                                  'на 100 га сельскохозяйственных угодий', font=('Arial', 14),
+        self.btn2 = ctk.CTkButton(self.tabview.tab("Запросы"),
+                                  text='Количество сельскохозяйственных организаций региона,\n'
+                                       'в которых поголовье молочного стада >/< n гол. \n'
+                                       'на 100 га сельскохозяйственных угодий', font=('Arial', 14),
                                   command=lambda: InputValue().init_entry2())
         self.btn2.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
-        self.btn3 = ctk.CTkButton(self.tabview.tab("Запросы"), text='Значение производственной себестоимости 1 ц молока  \n'
-                                                  'при среднегодовых удоях >/< n кг/ гол.', font=('Arial', 14),
+        self.btn3 = ctk.CTkButton(self.tabview.tab("Запросы"),
+                                  text='Значение производственной себестоимости 1 ц молока  \n'
+                                       'при среднегодовых удоях >/< n кг/ гол.', font=('Arial', 14),
                                   command=lambda: InputValue().init_entry3())
         self.btn3.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
-        self.btn4 = ctk.CTkButton(self.tabview.tab("Запросы"), text='Значение среднегодового удоя в хозяйствах с поголовьем\n'
-                                                  '>/< n гол. на 100 га сельскохозяйственных угодий', font=('Arial', 14),
+        self.btn4 = ctk.CTkButton(self.tabview.tab("Запросы"),
+                                  text='Значение среднегодового удоя в хозяйствах с поголовьем\n'
+                                       '>/< n гол. на 100 га сельскохозяйственных угодий', font=('Arial', 14),
                                   command=lambda: InputValue().init_entry4())
         self.btn4.grid(row=4, column=0, padx=15, pady=(10, 0), ipadx=4, ipady=7)
 
         self.btn5 = ctk.CTkButton(self.tabview.tab("Запросы"), text='Доля прибыльных/убыточных сельскохозяйственных\n'
-                                                  'организаций в регионе, производящих молоко', font=('Arial', 14),
+                                                                    'организаций в регионе, производящих молоко',
+                                  font=('Arial', 14),
                                   command=lambda: InputValue().init_entry5())
         self.btn5.grid(row=5, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7, sticky='ew')
 
@@ -868,7 +875,7 @@ class App(ctk.CTk):
         else:
             avg = float(avg)
         for i in range(len(numbers_from_data) - 1, -1, -1):
-            if not(condition(numbers_from_data[i], avg)):
+            if not (condition(numbers_from_data[i], avg)):
                 del data[i]
         self.make_tree(column_names)
         self.show_table(data)
@@ -879,7 +886,8 @@ class App(ctk.CTk):
                               f'Условие: {symbol}{avg}\n'
                               f'Итоговое количество организаций: {len(data)}')
         export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт', anchor=tk.W,
-                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'), self.tree))
+                                   command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'),
+                                                                        self.tree))
         export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
                                                  state=tk.DISABLED,
@@ -891,10 +899,10 @@ class App(ctk.CTk):
     def execute_btn2(self, condition, symbol, condition_number, year):
         self.bg.destroy()
         self.table = self.btn2.cget('text')
-        column_names, data = self.make_calculations(VALUES_CB_CALCULATE[5], year) # поголовье на 100 га
+        column_names, data = self.make_calculations(VALUES_CB_CALCULATE[5], year)  # поголовье на 100 га
         numbers_from_data = [data[i][1] for i in range(len(data))]
         for i in range(len(numbers_from_data) - 1, -1, -1):
-            if not(condition(numbers_from_data[i], condition_number)):
+            if not (condition(numbers_from_data[i], condition_number)):
                 del data[i]
         self.make_tree(column_names)
         self.show_table(data)
@@ -906,7 +914,8 @@ class App(ctk.CTk):
                        f'Поголовье молочного стада на 100 га: {symbol} {condition_number}\n'
                        f'Итоговое количество организаций: {len(data)}')
         export_btn = ctk.CTkButton(textbox, width=100, text='Экспорт', anchor=tk.W,
-                                  command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'), self.tree))
+                                   command=lambda: self.export_to_excel(textbox.get(0.0, tk.END).split('\n'),
+                                                                        self.tree))
         export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
                                                  state=tk.DISABLED,
@@ -921,7 +930,7 @@ class App(ctk.CTk):
         column_names, data2 = self.make_calculations(VALUES_CB_CALCULATE[0], year)  # удой
         column_names, data1 = self.make_calculations(VALUES_CB_CALCULATE[6], year)  # произведено молока
         for i in range(len(data2) - 1, -1, -1):
-            if not(condition(data2[i][1], condition_number)):
+            if not (condition(data2[i][1], condition_number)):
                 del data1[i]
         self.make_tree(column_names)
         self.show_table(data1)
@@ -942,9 +951,9 @@ class App(ctk.CTk):
                                                                         self.tree))
         export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
-                                            state=tk.DISABLED,
-                                            command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
-                                                                                 selection=self.tree.selection()))
+                                                 state=tk.DISABLED,
+                                                 command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                                                      selection=self.tree.selection()))
         self.export_selected_btn.grid(row=1, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         textbox.configure(state=tk.DISABLED)
 
@@ -954,7 +963,7 @@ class App(ctk.CTk):
         column_names, data2 = self.make_calculations(VALUES_CB_CALCULATE[5], year)
         column_names, data1 = self.make_calculations(VALUES_CB_CALCULATE[0], year)
         for i in range(len(data1) - 1, -1, -1):
-            if not(condition(data2[i][1], condition_number)):
+            if not (condition(data2[i][1], condition_number)):
                 del data1[i]
         self.make_tree(column_names)
         self.show_table(data1)
@@ -970,9 +979,9 @@ class App(ctk.CTk):
                                                                         self.tree))
         export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
-                                            state=tk.DISABLED,
-                                            command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
-                                                                                 selection=self.tree.selection()))
+                                                 state=tk.DISABLED,
+                                                 command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                                                      selection=self.tree.selection()))
         self.export_selected_btn.grid(row=1, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         textbox.configure(state=tk.DISABLED)
 
@@ -982,7 +991,7 @@ class App(ctk.CTk):
         column_names, data2 = self.make_calculations(VALUES_CB_CALCULATE[3], year)
         column_names, data1 = self.make_calculations(VALUES_CB_CALCULATE[7], year)
         for i in range(len(data2) - 1, -1, -1):
-            if not(condition(data2[i][1], 0.0)):
+            if not (condition(data2[i][1], 0.0)):
                 del data1[i]
         self.make_tree(column_names)
         self.show_table(data1)
@@ -1000,9 +1009,9 @@ class App(ctk.CTk):
                                                                         self.tree))
         export_btn.grid(row=0, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         self.export_selected_btn = ctk.CTkButton(textbox, text='Экспорт выбранного', anchor=tk.W,
-                                            state=tk.DISABLED,
-                                            command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
-                                                                                 selection=self.tree.selection()))
+                                                 state=tk.DISABLED,
+                                                 command=lambda: self.export_to_excel(self.table.split('\n'), self.tree,
+                                                                                      selection=self.tree.selection()))
         self.export_selected_btn.grid(row=1, column=0, padx=(0, 10), pady=(0, 10), sticky='es')
         textbox.configure(state=tk.DISABLED)
 
@@ -1099,10 +1108,10 @@ class Table(ctk.CTkToplevel):
         self.table = table
         self.year = year
         self.values = values
-        self.protocol("WM_DELETE_WINDOW", self.on_closing) # при закрытии окна вызываем функцию
+        self.protocol("WM_DELETE_WINDOW", self.on_closing)  # при закрытии окна вызываем функцию
         self.create_table(column_names, self.table)
 
-    def on_closing(self): # удаляем окно из словаря с открытыми окнами
+    def on_closing(self):  # удаляем окно из словаря с открытыми окнами
         try:
             del OPENED_TOPLEVEL_WINDOW[self.table]
         except KeyError:
@@ -1160,13 +1169,13 @@ class Table(ctk.CTkToplevel):
         else:
             self.make_calculations(table)
 
-    def size(self, columns, rows): # в зависимости от размера таблицы задаем размер окна
+    def size(self, columns, rows):  # в зависимости от размера таблицы задаем размер окна
         if rows < 36:
             self.geometry(f'{60 + (columns - 1) * 200}x{(rows) * 23 + 45}+400+100')
         else:
             self.geometry(f'{60 + (columns - 1) * 200}x{727}+400+100')
 
-    def make_tree(self, column_names, style='Treeview'): # создание таблицы с заголовками
+    def make_tree(self, column_names, style='Treeview'):  # создание таблицы с заголовками
         self.tree = ttk.Treeview(self, columns=column_names,
                                  height=60, show='headings', style=style)
 
@@ -1206,11 +1215,12 @@ class Table(ctk.CTkToplevel):
                                         command=lambda: self.app.export_to_excel(self.table.split('\n'), self.tree))
         self.export_btn.grid(row=0, column=0, sticky='w')
         self.export_selection_btn = ctk.CTkButton(self, width=60, height=20, text='Экспорт выбранного', corner_radius=0,
-                                                anchor=tk.W, fg_color='lightgrey', text_color='black',
-                                                hover_color='#b0b0b0', state=tk.DISABLED, text_color_disabled='#545454',
-                                                command=lambda: self.app.export_to_excel(self.table.split('\n'),
-                                                                                       self.tree,
-                                                                                       selection=self.tree.selection()))
+                                                  anchor=tk.W, fg_color='lightgrey', text_color='black',
+                                                  hover_color='#b0b0b0', state=tk.DISABLED,
+                                                  text_color_disabled='#545454',
+                                                  command=lambda: self.app.export_to_excel(self.table.split('\n'),
+                                                                                           self.tree,
+                                                                                           selection=self.tree.selection()))
         self.export_selection_btn.grid(row=0, column=1, sticky='w')
 
     def on_treeview_select(self, event):
@@ -1230,7 +1240,7 @@ class Table(ctk.CTkToplevel):
                 self.app.edit_btn.configure(state=tk.DISABLED)
                 self.app.delete_btn.configure(state=tk.DISABLED)
 
-    def show_table(self, values): # заполнение и вывод значений столбцов на экран
+    def show_table(self, values):  # заполнение и вывод значений столбцов на экран
         flag = True
         for r in values:
             if flag:
@@ -1323,7 +1333,8 @@ class AddData(ctk.CTkToplevel):
         self.label.grid(row=0, column=0, columnspan=2, padx=(40, 0), pady=(15, 0), sticky='w')
 
         self.optionmenu = ctk.CTkOptionMenu(self, width=170, values=['Субъекты', 'Зоны', 'Районы', 'Организации',
-             'Данные по молоку и коровам'], command=self.make_entry_fields, dynamic_resizing=False)
+                                                                     'Данные по молоку и коровам'],
+                                            command=self.make_entry_fields, dynamic_resizing=False)
         self.optionmenu.grid(row=1, column=0, columnspan=2, padx=(20, 0), pady=(5, 0), sticky='w')
 
         self.page = ctk.CTkFrame(self)
@@ -1472,19 +1483,19 @@ class AddData(ctk.CTkToplevel):
             self.label9.grid(row=0, column=3, padx=(20, 0), pady=(10, 0))
 
             self.label10 = ctk.CTkLabel(self.page, text='Полная себестоимость реализованного молока', anchor=tk.S,
-                                       font=('Arial', 14), wraplength=130)
+                                        font=('Arial', 14), wraplength=130)
             self.label10.grid(row=0, column=4, padx=(20, 0), pady=(10, 0))
 
             self.label11 = ctk.CTkLabel(self.page, text='Выручка от реализации молока', anchor=tk.S,
-                                       font=('Arial', 14), wraplength=130)
+                                        font=('Arial', 14), wraplength=130)
             self.label11.grid(row=0, column=5, padx=(20, 0), pady=(10, 0))
 
             self.label12 = ctk.CTkLabel(self.page, text='Государственная поддержка молочной отрасли', anchor=tk.S,
-                                       font=('Arial', 14), wraplength=130)
+                                        font=('Arial', 14), wraplength=130)
             self.label12.grid(row=0, column=6, padx=(20, 0), pady=(10, 0))
 
             self.label13 = ctk.CTkLabel(self.page, text='Организация', anchor=tk.S,
-                                       font=('Arial', 14), wraplength=130)
+                                        font=('Arial', 14), wraplength=130)
             self.label13.grid(row=0, column=7, padx=(20, 0), pady=(10, 0))
 
             self.combobox_years = ctk.CTkComboBox(self.page, width=70, values=AVAILABLE_YEARS, state='readonly',
@@ -2467,18 +2478,19 @@ class Correlation(ctk.CTkToplevel):
         self.combobox1 = ctk.CTkComboBox(self, width=70, values=AVAILABLE_YEARS, state='readonly', bg_color='#dbdbdb')
         self.combobox1.place(x=50, y=12.5)
         self.combobox1.set(AVAILABLE_YEARS[0])
-        
+
         self.logo2 = ctk.CTkLabel(self, text='Вид', wraplength=100, font=('arial', 14),
                                   anchor=tk.CENTER, bg_color='#dbdbdb')
         self.logo2.place(x=150, y=12.5)
-        self.combobox2 = ctk.CTkComboBox(self, width=140, values=TYPE_CORRELATION_REGRESS, state='readonly', bg_color='#dbdbdb')
+        self.combobox2 = ctk.CTkComboBox(self, width=140, values=TYPE_CORRELATION_REGRESS, state='readonly',
+                                         bg_color='#dbdbdb')
         self.combobox2.place(x=190, y=12.5)
         self.combobox2.set(TYPE_CORRELATION_REGRESS[0])
 
         self.logo3 = ctk.CTkLabel(self, text='Y', wraplength=100, font=('Times New Roman', 20),
                                   anchor=tk.CENTER)
         self.logo3.grid(row=1, column=0, sticky='nsew', columnspan=2)
-        
+
         self.logo4 = ctk.CTkLabel(self, text='X', wraplength=100, font=('Times New Roman', 20),
                                   anchor=tk.CENTER)
         self.logo4.grid(row=1, column=2, sticky='nsew', columnspan=2)
@@ -2503,7 +2515,7 @@ class Correlation(ctk.CTkToplevel):
                         pass
             self.radiobutton[i] = ctk.CTkRadioButton(self, text=text, variable=self.radio_var,
                                                      value=i, command=self.checkbox_check)
-            self.radiobutton[i].grid(row=i+2, column=0, padx=(15, 0), pady=(5, 0), sticky='w', columnspan=2)
+            self.radiobutton[i].grid(row=i + 2, column=0, padx=(15, 0), pady=(5, 0), sticky='w', columnspan=2)
 
         self.checkbox = {}
 
@@ -2543,7 +2555,6 @@ class Correlation(ctk.CTkToplevel):
         for i in range(len(CORRELATION_REGRESS_COLUMNS)):
             if self.checkbox[i].get():
                 selected_columns['Y'].append(self.checkbox[i].get())
-
 
 
 class DB:
