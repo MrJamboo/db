@@ -1,5 +1,4 @@
 import tkinter as tk
-from time import sleep
 from tkinter import ttk
 from tkinter import filedialog
 from openpyxl import Workbook, load_workbook
@@ -11,7 +10,7 @@ from statistics import mean
 from PIL import Image
 import analytic
 import math
-import copy
+
 
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
@@ -49,6 +48,7 @@ class App(ctk.CTk):
                                     command=self.show_interface)
 
         self.segments_btn.set('Главная')
+        self.segments_btn.configure(state='enabled')
         self.make_main_interface()
 
     def show_interface(self, value):
@@ -66,8 +66,20 @@ class App(ctk.CTk):
             self.make_about_interface()
 
     def make_main_interface(self):
-        self.page = ctk.CTkFrame(self)
-        self.page.grid(row=1, column=0, rowspan=1, columnspan=5, padx=30, pady=30, sticky='nsew')
+        self.page = ctk.CTkFrame(self, width=350)
+        self.page.grid(row=1, column=0, rowspan=1, columnspan=5, padx=30, pady=30, sticky='ns')
+        self.logo1 = ctk.CTkLabel(self.page, text='Авторизация', anchor=tk.CENTER, font=('Arial', 22))
+        self.logo1.place(x=107, y=25)
+        self.logo2 = ctk.CTkLabel(self.page, text='Логин', anchor=tk.CENTER, font=('Arial', 15))
+        self.logo2.place(x=107, y=75)
+        self.logo3 = ctk.CTkLabel(self.page, text='Пароль', anchor=tk.CENTER, font=('Arial', 15))
+        self.logo3.place(x=107, y=130)
+        self.entry1 = ctk.CTkEntry(self.page)
+        self.entry1.place(x=107, y=100)
+        self.entry2 = ctk.CTkEntry(self.page)
+        self.entry2.place(x=107, y=155)
+        self.btn = ctk.CTkButton(self.page, text='Войти', anchor=tk.CENTER, font=('Arial', 14))
+        self.btn.place(x=107, y=205)
 
     def sort_tree_column(self, column, reverse):
         items = self.tree.get_children('')
