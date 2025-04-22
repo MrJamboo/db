@@ -1,6 +1,8 @@
 import tkinter as tk
 from tkinter import ttk
 from tkinter import filedialog
+
+from PIL.ImageOps import expand
 from openpyxl import Workbook, load_workbook
 import os
 import customtkinter as ctk
@@ -10,6 +12,7 @@ from statistics import mean
 from PIL import Image
 import analytic
 import math
+from tkinter import messagebox
 
 
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
@@ -42,20 +45,17 @@ class App(ctk.CTk):
 
         self.segments_btn = ctk.CTkSegmentedButton(self.toolbar, corner_radius=5, width=0, height=50)
         self.segments_btn.grid(row=0, column=0, padx=(20, 20), pady=(10, 10), sticky="ew")
-        self.segments_btn.configure(values=['Главная', 'Таблицы', 'Отчеты', 'О программе'],
+        self.segments_btn.configure(values=['Таблицы', 'Отчеты', 'О программе'],
                                     font=('Arial', 17),
                                     text_color='black', unselected_color='#ebebeb', fg_color='#dbdbdb', corner_radius=7,
                                     command=self.show_interface)
 
-        self.segments_btn.set('Главная')
-        self.segments_btn.configure(state='enabled')
-        self.make_main_interface()
+        self.segments_btn.set('Таблицы')
+
+        self.make_table_interface()
 
     def show_interface(self, value):
-        if value == 'Главная':
-            self.page.grid_remove()
-            self.make_main_interface()
-        elif value == 'Таблицы':
+        if value == 'Таблицы':
             self.page.grid_remove()
             self.make_table_interface()
         elif value == 'Отчеты':
@@ -64,22 +64,6 @@ class App(ctk.CTk):
         elif value == 'О программе':
             self.page.grid_remove()
             self.make_about_interface()
-
-    def make_main_interface(self):
-        self.page = ctk.CTkFrame(self, width=350)
-        self.page.grid(row=1, column=0, rowspan=1, columnspan=5, padx=30, pady=30, sticky='ns')
-        self.logo1 = ctk.CTkLabel(self.page, text='Авторизация', anchor=tk.CENTER, font=('Arial', 22))
-        self.logo1.place(x=107, y=25)
-        self.logo2 = ctk.CTkLabel(self.page, text='Логин', anchor=tk.CENTER, font=('Arial', 15))
-        self.logo2.place(x=107, y=75)
-        self.logo3 = ctk.CTkLabel(self.page, text='Пароль', anchor=tk.CENTER, font=('Arial', 15))
-        self.logo3.place(x=107, y=130)
-        self.entry1 = ctk.CTkEntry(self.page)
-        self.entry1.place(x=107, y=100)
-        self.entry2 = ctk.CTkEntry(self.page)
-        self.entry2.place(x=107, y=155)
-        self.btn = ctk.CTkButton(self.page, text='Войти', anchor=tk.CENTER, font=('Arial', 14))
-        self.btn.place(x=107, y=205)
 
     def sort_tree_column(self, column, reverse):
         items = self.tree.get_children('')
@@ -820,6 +804,7 @@ class App(ctk.CTk):
         self.tabview.grid(row=0, column=0, rowspan=6, columnspan=2, sticky='nsew')
         self.tabview.add('Запросы')
         self.tabview.add('Группировки')
+        self.tabview.add('Корр-рег анализ')
         self.page.grid_rowconfigure(0, weight=1)
 
         self.logo1 = ctk.CTkLabel(self.tabview.tab("Запросы"), text='Выберите запрос', anchor=tk.CENTER,
@@ -872,7 +857,7 @@ class App(ctk.CTk):
                                   command=lambda: Grouping().init_main(1))
         self.btn7.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
-        self.btn8 = ctk.CTkButton(self.tabview.tab("Группировки"), width=393,
+        self.btn8 = ctk.CTkButton(self.tabview.tab("Корр-рег анализ"), width=393,
                                   text='Корреляционно-регрессионый анализ', font=('Arial', 14),
                                   command=lambda: Correlation().init_main())
         self.btn8.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
@@ -2575,6 +2560,42 @@ class DB:
         self.c = self.conn.cursor()
         self.conn.commit()
 
+class LoginWindow(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        window_width = 250
+        window_height = 250
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
+        self.resizable(False, False)
+        self.title("Авторизации")
+
+        self.logo1 = ctk.CTkLabel(self, text='Логин', anchor=tk.CENTER, font=('Arial', 18))
+        self.logo1.pack(pady=(35, 0), fill='both')
+        self.entry_login = ctk.CTkEntry(self)
+        self.entry_login.pack(pady=(4, 0))
+        self.logo2 = ctk.CTkLabel(self, text='Пароль', anchor=tk.CENTER, font=('Arial', 18))
+        self.logo2.pack(pady=(7, 0), fill='both')
+        self.entry_password = ctk.CTkEntry(self, show='*')
+        self.entry_password.pack(pady=(4, 0))
+        self.btn_login = ctk.CTkButton(self, text='Войти', anchor=tk.CENTER, font=('Arial', 14), width=80,
+                                       text_color='black', fg_color='#dbdbdb', hover_color='#bdbdbd',
+                                       command=self.check_login)
+        self.btn_login.pack(pady=(20, 0))
+
+    def check_login(self):
+        login = self.entry_login.get()
+        password = self.entry_password.get()
+
+        if login == "a" and password == "1":
+            self.destroy()
+            app.mainloop()
+        else:
+            raise Error('Введены неверные данные!')
+
 
 if __name__ == "__main__":
     db = DB()
@@ -2591,6 +2612,8 @@ if __name__ == "__main__":
     AVAILABLE_YEARS.sort()
     del years1, years2
     app = App()
+    root = LoginWindow()
     style = ttk.Style()
     style.configure("GTreeview.Treeview", rowheight=40)
-    app.mainloop()
+    root.mainloop()
+
