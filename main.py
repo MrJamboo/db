@@ -7,13 +7,16 @@ from openpyxl import Workbook, load_workbook
 import os
 import customtkinter as ctk
 import sqlite3
+
+from pandas.plotting import table
+
 from config import *
 from statistics import mean
 from PIL import Image
 import analytic
 import math
 from tkinter import messagebox
-
+from graph import *
 
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
@@ -1200,10 +1203,10 @@ class Table(ctk.CTkToplevel):
 
         ysb = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=ysb.set)
-        self.tree.grid(row=1, column=0, columnspan=2, sticky=tk.W)
-        ysb.grid(row=1, column=2, sticky=tk.N + tk.S)
+        self.tree.grid(row=1, column=0, columnspan=3, sticky=tk.W)
+        ysb.grid(row=1, column=3, sticky=tk.N + tk.S)
         self.rowconfigure(1, weight=1)
-        self.columnconfigure(1, weight=1)
+        self.columnconfigure(2, weight=1)
 
         self.tree.bind('<<TreeviewSelect>>', self.on_treeview_select)
 
@@ -1219,9 +1222,20 @@ class Table(ctk.CTkToplevel):
                                                                                            self.tree,
                                                                                            selection=self.tree.selection()))
         self.export_selection_btn.grid(row=0, column=1, sticky='w')
+        if self.table in GROUP_MODULE_TITLES:
+            self.graph_btn =  ctk.CTkButton(self, width=60, height=20, text='Создать график', corner_radius=0,
+                                                  anchor=tk.W, fg_color='lightgrey', text_color='black',
+                                                  hover_color='#b0b0b0', state=tk.DISABLED,
+                                                  text_color_disabled='#545454',
+                                                  command=lambda: self.make_graph(column_names))
+            self.graph_btn.grid(row=0, column=2, sticky='w')
 
     def on_treeview_select(self, event):
         self.export_selection_btn.configure(state=tk.NORMAL)
+        try:
+            self.graph_btn.configure(state=tk.NORMAL)
+        except AttributeError:
+            pass
         self.app.item = self.tree.focus()
         self.app.last_choice = self.table
         self.app.table_row_values = self.tree.item(self.app.item, 'values')
@@ -1306,6 +1320,9 @@ class Table(ctk.CTkToplevel):
             self.size(len(calc_data[0]), len(calc_data[1]))
         elif column_name in VALUES_CB_CALCULATE[8]:
             self.size(len(calc_data[0]), len(calc_data[1]))
+
+    def make_graph(self, column_names):
+        Graph(column_names, self.tree.item(self.tree.selection())['values'])
 
 
 class AddData(ctk.CTkToplevel):
@@ -2612,8 +2629,9 @@ if __name__ == "__main__":
     AVAILABLE_YEARS.sort()
     del years1, years2
     app = App()
-    root = LoginWindow()
+    #root = LoginWindow()
     style = ttk.Style()
     style.configure("GTreeview.Treeview", rowheight=40)
-    root.mainloop()
+    #root.mainloop()
+    app.mainloop()
 
