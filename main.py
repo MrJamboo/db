@@ -1,21 +1,16 @@
-import tkinter as tk
-from tkinter import ttk
 from tkinter import filedialog
 
-from PIL.ImageOps import expand
 from openpyxl import Workbook, load_workbook
 import os
 import customtkinter as ctk
 import sqlite3
 
-from pandas.plotting import table
 
 from config import *
 from statistics import mean
 from PIL import Image
 import analytic
 import math
-from tkinter import messagebox
 from graph import *
 
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
@@ -1227,7 +1222,7 @@ class Table(ctk.CTkToplevel):
                                                   anchor=tk.W, fg_color='lightgrey', text_color='black',
                                                   hover_color='#b0b0b0', state=tk.DISABLED,
                                                   text_color_disabled='#545454',
-                                                  command=lambda: self.make_graph(column_names))
+                                                  command=lambda: ChooseDiagramm(self, column_names))
             self.graph_btn.grid(row=0, column=2, sticky='w')
 
     def on_treeview_select(self, event):
@@ -1321,8 +1316,8 @@ class Table(ctk.CTkToplevel):
         elif column_name in VALUES_CB_CALCULATE[8]:
             self.size(len(calc_data[0]), len(calc_data[1]))
 
-    def make_graph(self, column_names):
-        Graph(column_names, self.tree.item(self.tree.selection())['values'])
+    def make_graph(self, parent, column_names, diagramm):
+        Graph(parent, column_names, self.tree.item(self.tree.selection())['values'], diagramm)
 
 
 class AddData(ctk.CTkToplevel):
@@ -2569,6 +2564,37 @@ class Correlation(ctk.CTkToplevel):
         for i in range(len(CORRELATION_REGRESS_COLUMNS)):
             if self.checkbox[i].get():
                 selected_columns['Y'].append(self.checkbox[i].get())
+
+
+class ChooseDiagramm(ctk.CTkToplevel):
+    def __init__(self, parent, column_names):
+        super().__init__()
+        self.title('Выберите тип диаграммы')
+        self.resizable(False, False)
+        self.transient(parent)
+        self.table = parent
+        window_width = 280
+        window_height = 130
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
+        #self.grab_set()
+        self.init_main(column_names)
+
+    def init_main(self, column_names):
+        radio_var = tk.IntVar(value=0)
+        radiobutton_1 = ctk.CTkRadioButton(self, text="Столбчатая диаграмма",
+                                                     variable=radio_var, value=1)
+        radiobutton_2 = ctk.CTkRadioButton(self, text="Круговая диаграмма",
+                                                     variable=radio_var, value=2)
+        radiobutton_1.grid(row=0, column=0, padx=(15,0), pady=15)
+        radiobutton_2.grid(row=1, column=0, padx=0, pady=(0, 15))
+        btn = ctk.CTkButton(self, text='Создать', anchor=tk.CENTER, font=('Arial', 14), width=80,
+                                       command=lambda: self.table.make_graph(self, column_names, radio_var.get()))
+        btn.place(x=195, y=98)
+
 
 
 class DB:

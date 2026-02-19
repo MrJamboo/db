@@ -1,26 +1,46 @@
 import tkinter as tk
 from tkinter import ttk
+import customtkinter as ctk
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 import numpy as np
+from aireport import AIReport
 
 
-class Graph(tk.Tk):
-    def __init__(self, x_categories, y_values):
+class Graph(ctk.CTkToplevel):
+    def __init__(self, parent, x_categories, y_values, diagramm):
         super().__init__()
         self.title("График")
         self.geometry("1000x700")
-        self.init_bar_chart(x_categories, y_values)
+        self.transient(parent)
+        if diagramm == 1:
+            self.init_bar_chart(x_categories, y_values)
+        elif diagramm == 2:
+            self.init_pie_chart(x_categories, y_values)
+
 
     def init_bar_chart(self, x_categories, y_values):
         """Столбчатая диаграмма - Удой по организациям"""
         frame = ttk.Frame(self)
         frame.pack(fill=tk.BOTH, expand=True)
 
+        ai_button = ctk.CTkButton(
+            frame,
+            text="🤖 Анализ ИИ",
+            font=("Arial", 14, "bold"),
+            fg_color="#4CAF50",
+            hover_color="#45a049",
+            width=150,
+            height=35,
+            corner_radius=8,
+            command= lambda: AIReport(self, [x_categories, y_values])  # здесь потом добавите функцию
+        )
+        ai_button.pack(side=tk.TOP, padx=10, anchor='e')
+
         # Область для графика
-        self.bar_frame = ttk.Frame(frame)
-        self.bar_frame.pack(fill=tk.BOTH, expand=True)
+        self.frame = ttk.Frame(frame)
+        self.frame.pack(fill=tk.BOTH, expand=True)
 
         # Первоначальное построение графика
         self.update_bar_chart(x_categories, y_values)
@@ -28,7 +48,7 @@ class Graph(tk.Tk):
     def update_bar_chart(self, x_categories, y_values):
         """Обновление столбчатой диаграммы"""
         # Очищаем предыдущий график
-        for widget in self.bar_frame.winfo_children():
+        for widget in self.frame.winfo_children():
             widget.destroy()
 
         # Преобразуем строковые значения в числа
@@ -65,7 +85,105 @@ class Graph(tk.Tk):
         fig.tight_layout()
 
         # Встраиваем в Tkinter
-        canvas = FigureCanvasTkAgg(fig, self.bar_frame)
+        canvas = FigureCanvasTkAgg(fig, self.frame)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+    def init_pie_chart(self, x_categories, y_values):
+        """Круговая диаграмма"""
+        frame = ttk.Frame(self)
+        frame.pack(fill=tk.BOTH, expand=True)
+
+        ai_button = ctk.CTkButton(
+            frame,
+            text="🤖 Анализ ИИ",
+            font=("Arial", 14, "bold"),
+            fg_color="#4CAF50",
+            hover_color="#45a049",
+            width=150,
+            height=35,
+            corner_radius=8,
+            command= lambda: AIReport(self, [x_categories, y_values])
+        )
+        ai_button.pack(side=tk.TOP, padx=10, anchor='e')
+
+        self.frame = ttk.Frame(frame)
+        self.frame.pack(fill=tk.BOTH, expand=True)
+
+        self.update_pie_chart(x_categories, y_values)
+
+    def update_pie_chart(self, zones, production):
+        """Проценты снаружи диаграммы"""
+        for widget in self.frame.winfo_children():
+            widget.destroy()
+
+        numeric_values = [float(val) for val in production[1:]]
+
+        fig = Figure(figsize=(12, 8), dpi=100)
+        ax = fig.add_subplot(111)
+
+        colors = plt.cm.Set3(np.linspace(0, 1, len(zones[1:])))
+
+        # ИСПРАВЛЕНО: распаковываем только 2 значения, так как autopct=None
+        wedges, texts = ax.pie(
+            numeric_values,
+            labels=None,
+            colors=colors,
+            startangle=90,
+        )
+
+        # Добавляем проценты снаружи вручную
+        total = sum(numeric_values)
+        bbox_props = dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8, edgecolor='gray')
+
+        for i, (wedge, value) in enumerate(zip(wedges, numeric_values)):
+            percent = (value / total) * 100
+            if percent > 0:  # Показываем только если больше 3%
+                ang = (wedge.theta2 + wedge.theta1) / 2
+                # Конвертируем угол в радианы для тригонометрических функций
+                ang_rad = np.deg2rad(ang)
+                y = np.sin(ang_rad)
+                x = np.cos(ang_rad)
+
+                # Определяем выравнивание в зависимости от положения
+                if x > 0:
+                    horizontalalignment = 'left'
+                else:
+                    horizontalalignment = 'right'
+
+                # Корректируем позицию текста в зависимости от квадранта
+                text_x = 1.4 * x
+                text_y = 1.4 * y
+
+                # Добавляем линию-указатель и текст
+                ax.annotate(f'{percent:.1f}%',
+                            xy=(x, y), xycoords='data',
+                            xytext=(text_x, text_y), textcoords='data',
+                            bbox=bbox_props,
+                            horizontalalignment=horizontalalignment,
+                            verticalalignment='center',
+                            fontsize=9,
+                            fontweight='bold',
+                            arrowprops=dict(arrowstyle="-",
+                                            connectionstyle=f"arc3,rad=0.1",
+                                            color='gray', alpha=0.6, linewidth=1))
+
+        # Легенда с процентами
+        legend_labels = []
+        for zone, value in zip(zones[1:], numeric_values):
+            percent = (value / total) * 100
+            legend_labels.append(f'{zone}: {value:,.0f} ({percent:.1f}%)')
+
+        ax.legend(wedges, legend_labels, title=zones[0],
+                  loc="center left", bbox_to_anchor=(1, 0, 0.5, 1),
+                  fontsize=9)
+
+        ax.set_title(production[0],
+                     fontsize=14, fontweight='bold', pad=40)
+
+        fig.tight_layout()
+
+        canvas = FigureCanvasTkAgg(fig, self.frame)
         canvas.draw()
         canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
@@ -117,46 +235,6 @@ class Graph(tk.Tk):
     #     canvas.draw()
     #     canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
     #
-    # def init_pie_chart(self):
-    #     """Круговая диаграмма - Структура производства"""
-    #     frame = ttk.Frame(self.tab3)
-    #     frame.pack(fill=tk.BOTH, expand=True)
-    #
-    #     self.pie_frame = ttk.Frame(frame)
-    #     self.pie_frame.pack(fill=tk.BOTH, expand=True)
-    #
-    #     self.update_pie_chart()
-    #
-    # def update_pie_chart(self):
-    #     """Обновление круговой диаграммы"""
-    #     for widget in self.pie_frame.winfo_children():
-    #         widget.destroy()
-    #
-    #     # Данные для круговой диаграммы
-    #     zones = ['Северная зона', 'Южная зона', 'Центральная зона', 'Восточная зона']
-    #     production = [random.randint(10000, 50000) for _ in range(len(zones))]
-    #
-    #     fig = Figure(figsize=(10, 6), dpi=100)
-    #     ax = fig.add_subplot(111)
-    #
-    #     # Создаем круговую диаграмму
-    #     colors = plt.cm.Set3(np.linspace(0, 1, len(zones)))
-    #     wedges, texts, autotexts = ax.pie(production, labels=zones, autopct='%1.1f%%',
-    #                                       colors=colors, startangle=90)
-    #
-    #     # Улучшаем внешний вид
-    #     for autotext in autotexts:
-    #         autotext.set_color('white')
-    #         autotext.set_fontweight('bold')
-    #
-    #     ax.set_title('Структура производства молока по зонам субъекта',
-    #                  fontsize=14, fontweight='bold')
-    #
-    #     fig.tight_layout()
-    #
-    #     canvas = FigureCanvasTkAgg(fig, self.pie_frame)
-    #     canvas.draw()
-    #     canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
     #
     # def init_scatter_plot(self):
     #     """Диаграмма рассеяния - Корреляционный анализ"""
@@ -224,8 +302,3 @@ class Graph(tk.Tk):
     #     canvas = FigureCanvasTkAgg(fig, self.scatter_frame)
     #     canvas.draw()
     #     canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
-
-
-if __name__ == "__main__":
-    app = GraphExample()
-    app.mainloop()
