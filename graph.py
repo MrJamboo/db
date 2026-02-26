@@ -9,11 +9,11 @@ from aireport import AIReport
 
 
 class Graph(ctk.CTkToplevel):
-    def __init__(self, parent, x_categories, y_values, diagramm):
+    def __init__(self, x_categories, y_values, diagramm):
         super().__init__()
         self.title("График")
         self.geometry("1000x700")
-        self.transient(parent)
+        self.after(100, self.focus)
         if diagramm == 1:
             self.init_bar_chart(x_categories, y_values)
         elif diagramm == 2:

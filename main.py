@@ -12,6 +12,7 @@ from PIL import Image
 import analytic
 import math
 from graph import *
+import dashboard
 
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
@@ -855,6 +856,12 @@ class App(ctk.CTk):
                                   command=lambda: Grouping().init_main(1))
         self.btn7.grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
+        self.btn8 = ctk.CTkButton(self.tabview.tab("Группировки"), width=393,
+                                  text='Создать дашборд', font=('Arial', 14),
+                                  fg_color='#e67e00', hover_color='#bd6800',
+                                  command=lambda: dashboard.DashboardWindow(AVAILABLE_YEARS))
+        self.btn8.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
+
         self.btn8 = ctk.CTkButton(self.tabview.tab("Корр-рег анализ"), width=393,
                                   text='Корреляционно-регрессионый анализ', font=('Arial', 14),
                                   command=lambda: Correlation().init_main())
@@ -1125,7 +1132,9 @@ class Table(ctk.CTkToplevel):
             elif table in GROUP_MODULE_TITLES[1]:
                 self.geometry(f'{265 + (len(column_names) - 1) * 100}x{len(GROUP_MODULE_ROWS_2) * 40 + 48}+400+100')
             self.title(table + f' ({self.year} г.)')
+            print(column_names)
             self.make_tree(column_names, style='GTreeview.Treeview')
+            print(self.values)
             self.show_table(self.values)
         elif table in VALUES_CB[4] or table in VALUES_CB[5]:
             self.make_tree(column_names)
@@ -1198,10 +1207,10 @@ class Table(ctk.CTkToplevel):
 
         ysb = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=ysb.set)
-        self.tree.grid(row=1, column=0, columnspan=3, sticky=tk.W)
-        ysb.grid(row=1, column=3, sticky=tk.N + tk.S)
+        self.tree.grid(row=1, column=0, columnspan=4, sticky=tk.W)
+        ysb.grid(row=1, column=4, sticky=tk.N + tk.S)
         self.rowconfigure(1, weight=1)
-        self.columnconfigure(2, weight=1)
+        self.columnconfigure(3, weight=1)
 
         self.tree.bind('<<TreeviewSelect>>', self.on_treeview_select)
 
@@ -1224,6 +1233,7 @@ class Table(ctk.CTkToplevel):
                                                   text_color_disabled='#545454',
                                                   command=lambda: ChooseDiagramm(self, column_names))
             self.graph_btn.grid(row=0, column=2, sticky='w')
+
 
     def on_treeview_select(self, event):
         self.export_selection_btn.configure(state=tk.NORMAL)
@@ -1316,8 +1326,9 @@ class Table(ctk.CTkToplevel):
         elif column_name in VALUES_CB_CALCULATE[8]:
             self.size(len(calc_data[0]), len(calc_data[1]))
 
-    def make_graph(self, parent, column_names, diagramm):
-        Graph(parent, column_names, self.tree.item(self.tree.selection())['values'], diagramm)
+    def make_graph(self, column_names, diagramm):
+        print(self.tree.item(self.tree.selection())['values'])
+        Graph(column_names, self.tree.item(self.tree.selection())['values'], diagramm)
 
 
 class AddData(ctk.CTkToplevel):
@@ -2592,9 +2603,8 @@ class ChooseDiagramm(ctk.CTkToplevel):
         radiobutton_1.grid(row=0, column=0, padx=(15,0), pady=15)
         radiobutton_2.grid(row=1, column=0, padx=0, pady=(0, 15))
         btn = ctk.CTkButton(self, text='Создать', anchor=tk.CENTER, font=('Arial', 14), width=80,
-                                       command=lambda: self.table.make_graph(self, column_names, radio_var.get()))
+                                       command=lambda: (self.table.make_graph(column_names, radio_var.get()), self.destroy()))
         btn.place(x=195, y=98)
-
 
 
 class DB:
