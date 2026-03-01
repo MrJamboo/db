@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from config import *
 import analytic
+from aireport import AIReport
 
 
 # ctk.set_appearance_mode("light")  # Светлая тема
@@ -79,6 +80,19 @@ class DashboardWindow(ctk.CTkToplevel):
         selector_frame = ctk.CTkFrame(header_frame, fg_color="white")
         selector_frame.grid(row=0, column=1, padx=10, pady=10, sticky="e")
 
+        # КНОПКА ИИИИИИИИИИИИИИИИИИИИИИИИИИИИИИИИИИИИИ
+        ctk.CTkButton(
+            selector_frame,
+            text="🤖 Анализ ИИ",
+            font=("Arial", 14, "bold"),
+            fg_color="#4CAF50",
+            hover_color="#45a049",
+            width=150,
+            height=35,
+            corner_radius=8,
+            command= self.ai_report
+        ).pack(side="left", padx=(0, 30))
+
         # Комбобокс выбора таблицы
         ctk.CTkLabel(
             selector_frame,
@@ -141,6 +155,24 @@ class DashboardWindow(ctk.CTkToplevel):
             border_color="#cccccc",
         )
         self.interval_entry.pack(side="left")
+
+    def ai_report(self):
+        if len(self.graphs) == 0:
+            self.show_notification('Нет доступных графиков', 'error')
+            return
+        # [['Показатель', 'от 0 до 4', 'от 4.1 до 8', 'от 8.1 до 12', 'от 12.1 до 16', 'от 16.1 до 20', 'свыше 20'],
+        # ['Поголовье коров в среднем на 1 хозяйство (гол.)', '422.0', '1109.0', '1154.0', '1882.0', 0, '1015.0']]
+        result = []
+
+        for item in self.graphs:
+            result.append([f'Данные по таблице "{item['table']}":'])
+            # Добавляем строку с показателями (категориями)
+            result.append([f'Показатели за {item['year']} год'] + item['categories'])
+
+            str_values = [str(val) for val in item['values']]
+            result.append([item['metric']] + str_values)
+
+        AIReport(result)
 
     def on_table_change(self, choice):
         """Обработчик изменения таблицы"""
@@ -400,8 +432,8 @@ class DashboardWindow(ctk.CTkToplevel):
         categories = [row[0] for row in self.table_data]  # Названия групп
         values = []
         for row in self.table_data:
-            if row[metric_index] == 0:
-                continue
+            # if row[metric_index] == 0:
+            #     continue
             values.append(row[metric_index])
         # Создаем объект графика
         graph = {
@@ -416,6 +448,7 @@ class DashboardWindow(ctk.CTkToplevel):
         }
 
         self.graphs.append(graph)
+
         self.current_graph_index += 1
 
         # Обновляем отображение

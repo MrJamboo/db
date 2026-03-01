@@ -9,14 +9,15 @@ from aireport import AIReport
 
 
 class Graph(ctk.CTkToplevel):
-    def __init__(self, x_categories, y_values, diagramm):
+    def __init__(self, x_categories, y_values, diagram, table):
         super().__init__()
         self.title("График")
+        self.table = [f'Данные по таблице "{table}"']
         self.geometry("1000x700")
         self.after(100, self.focus)
-        if diagramm == 1:
+        if diagram == 1:
             self.init_bar_chart(x_categories, y_values)
-        elif diagramm == 2:
+        elif diagram == 2:
             self.init_pie_chart(x_categories, y_values)
 
 
@@ -34,7 +35,7 @@ class Graph(ctk.CTkToplevel):
             width=150,
             height=35,
             corner_radius=8,
-            command= lambda: AIReport(self, [x_categories, y_values])  # здесь потом добавите функцию
+            command= lambda: AIReport([self.table, x_categories, y_values])
         )
         ai_button.pack(side=tk.TOP, padx=10, anchor='e')
 
@@ -103,7 +104,7 @@ class Graph(ctk.CTkToplevel):
             width=150,
             height=35,
             corner_radius=8,
-            command= lambda: AIReport(self, [x_categories, y_values])
+            command= lambda: AIReport([self.table, x_categories, y_values])
         )
         ai_button.pack(side=tk.TOP, padx=10, anchor='e')
 

@@ -1132,9 +1132,9 @@ class Table(ctk.CTkToplevel):
             elif table in GROUP_MODULE_TITLES[1]:
                 self.geometry(f'{265 + (len(column_names) - 1) * 100}x{len(GROUP_MODULE_ROWS_2) * 40 + 48}+400+100')
             self.title(table + f' ({self.year} г.)')
-            print(column_names)
+
             self.make_tree(column_names, style='GTreeview.Treeview')
-            print(self.values)
+
             self.show_table(self.values)
         elif table in VALUES_CB[4] or table in VALUES_CB[5]:
             self.make_tree(column_names)
@@ -1228,10 +1228,10 @@ class Table(ctk.CTkToplevel):
         self.export_selection_btn.grid(row=0, column=1, sticky='w')
         if self.table in GROUP_MODULE_TITLES:
             self.graph_btn =  ctk.CTkButton(self, width=60, height=20, text='Создать график', corner_radius=0,
-                                                  anchor=tk.W, fg_color='lightgrey', text_color='black',
-                                                  hover_color='#b0b0b0', state=tk.DISABLED,
-                                                  text_color_disabled='#545454',
-                                                  command=lambda: ChooseDiagramm(self, column_names))
+                                            anchor=tk.W, fg_color='lightgrey', text_color='black',
+                                            hover_color='#b0b0b0', state=tk.DISABLED,
+                                            text_color_disabled='#545454',
+                                            command=lambda: ChooseDiagram(self, column_names, self.year))
             self.graph_btn.grid(row=0, column=2, sticky='w')
 
 
@@ -1326,9 +1326,9 @@ class Table(ctk.CTkToplevel):
         elif column_name in VALUES_CB_CALCULATE[8]:
             self.size(len(calc_data[0]), len(calc_data[1]))
 
-    def make_graph(self, column_names, diagramm):
-        print(self.tree.item(self.tree.selection())['values'])
-        Graph(column_names, self.tree.item(self.tree.selection())['values'], diagramm)
+    def make_graph(self, column_names, diagram, year):
+        column_names[0] = f'Показатели за {year} год'
+        Graph(column_names, self.tree.item(self.tree.selection())['values'], diagram, self.table)
 
 
 class AddData(ctk.CTkToplevel):
@@ -1569,7 +1569,7 @@ class AddData(ctk.CTkToplevel):
             if self.optionmenu.get() in 'Субъекты':
                 string = self.entry1.get()
                 string = string.strip()
-                print(string + '1')
+
                 if len(string) == 0:
                     raise Error('Поля не должны быть пустыми')
                 self.db.c.execute(
@@ -2577,8 +2577,8 @@ class Correlation(ctk.CTkToplevel):
                 selected_columns['Y'].append(self.checkbox[i].get())
 
 
-class ChooseDiagramm(ctk.CTkToplevel):
-    def __init__(self, parent, column_names):
+class ChooseDiagram(ctk.CTkToplevel):
+    def __init__(self, parent, column_names, year):
         super().__init__()
         self.title('Выберите тип диаграммы')
         self.resizable(False, False)
@@ -2592,9 +2592,9 @@ class ChooseDiagramm(ctk.CTkToplevel):
         center_y = int(screen_height / 2 - window_height / 2)
         self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
         #self.grab_set()
-        self.init_main(column_names)
+        self.init_main(column_names, year)
 
-    def init_main(self, column_names):
+    def init_main(self, column_names, year):
         radio_var = tk.IntVar(value=0)
         radiobutton_1 = ctk.CTkRadioButton(self, text="Столбчатая диаграмма",
                                                      variable=radio_var, value=1)
@@ -2603,7 +2603,8 @@ class ChooseDiagramm(ctk.CTkToplevel):
         radiobutton_1.grid(row=0, column=0, padx=(15,0), pady=15)
         radiobutton_2.grid(row=1, column=0, padx=0, pady=(0, 15))
         btn = ctk.CTkButton(self, text='Создать', anchor=tk.CENTER, font=('Arial', 14), width=80,
-                                       command=lambda: (self.table.make_graph(column_names, radio_var.get()), self.destroy()))
+                                       command=lambda: (self.table.make_graph(column_names, radio_var.get(), year),
+                                                        self.after(100, self.destroy)))
         btn.place(x=195, y=98)
 
 
