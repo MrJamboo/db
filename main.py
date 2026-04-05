@@ -1144,6 +1144,8 @@ class Table(ctk.CTkToplevel):
 
             self.size(len(column_names), len(row))
 
+            self.check_anomalies(row, table)
+
             self.show_table(row)
         elif table in VALUES_CB[3]:
             self.db.c.execute(f'''PRAGMA table_info({CONSTANTS[table]})''')
@@ -1233,7 +1235,6 @@ class Table(ctk.CTkToplevel):
                                             text_color_disabled='#545454',
                                             command=lambda: ChooseDiagram(self, column_names, self.year))
             self.graph_btn.grid(row=0, column=2, sticky='w')
-
 
     def on_treeview_select(self, event):
         self.export_selection_btn.configure(state=tk.NORMAL)
@@ -1329,6 +1330,153 @@ class Table(ctk.CTkToplevel):
     def make_graph(self, column_names, diagram, year):
         column_names[0] = f'Показатели за {year} год'
         Graph(column_names, self.tree.item(self.tree.selection())['values'], diagram, self.table)
+
+    def check_anomalies(self, rows, table_name):
+        # Определяем, какая таблица и какой столбец анализировать
+        if table_name == VALUES_CB[4]:
+            # Ищем индекс столбца с поголовьем по отображаемому заголовку
+            col_index = None
+            for i, col in enumerate(self.column_names):
+                display_name = CONSTANTS.get(col, col)
+                if "государственная поддержка молочной отрасли" in display_name.lower():
+                    col_index = i
+                    break
+            if col_index is None:
+                return  # столбец не найден
+            metric_name = "Государственная поддержка молочной отрасли (тыс. руб.)"
+        elif table_name == VALUES_CB[5]:
+            col_index = None
+            for i, col in enumerate(self.column_names):
+                display_name = CONSTANTS.get(col, col)
+                if "средне-годовое поголовье" in display_name.lower():
+                    col_index = i
+                    break
+            if col_index is None:
+                return
+            metric_name = "Средне-годовое поголовье (гол.)"
+        else:
+            return  # для других таблиц не проверяем
+
+        # Извлекаем значения показателя и названия организаций
+        # Предполагаем, что последний столбец - название организации
+        org_index = len(self.column_names) - 1
+        values = []
+        organizations = []
+        for row in rows:
+            try:
+                val = float(row[col_index]) if row[col_index] is not None else None
+            except (ValueError, TypeError):
+                val = None
+            if val is not None and val > 0:
+                values.append(val)
+                organizations.append(row[org_index])
+        if not values:
+            return
+
+        # Среднее значение
+        avg_value = sum(values) / len(values)
+        if avg_value == 0:
+            return
+
+        # Список аномалий: (организация, отклонение_%, значение, среднее)
+        anomalies = []
+        threshold = 30.0  # порог 30%
+
+        for org, val in zip(organizations, values):
+            deviation = abs(val / avg_value - 1) * 100
+            if deviation > threshold:
+                anomalies.append((org, deviation, val, avg_value))
+
+        if not anomalies:
+            return
+
+        # Сортируем по убыванию отклонения и берём топ-3
+        anomalies.sort(key=lambda x: x[1], reverse=True)
+        top_anomalies = anomalies[:3]
+
+        # Формируем сообщение
+        message_lines = [
+            f"⚠️ Обнаружены аномалии по показателю: {metric_name}",
+            f"Порог отклонения: {threshold}% от среднего",
+            ""
+        ]
+        for i, (org, dev, val, avg) in enumerate(top_anomalies, 1):
+            message_lines.append(
+                f"{i}. {org}: отклонение {dev:.1f}% (значение {val:.1f} при среднем {avg:.1f})"
+            )
+
+        # Показываем уведомление
+        self.show_anomaly_notification("\n".join(message_lines))
+
+    def show_anomaly_notification(self, message):
+        """
+        Показывает всплывающее окно с предупреждением об аномалиях.
+        """
+        notification = ctk.CTkToplevel(self)
+        notification.title("Аномалии данных")
+        notification.overrideredirect(True)
+        notification.configure(fg_color="white")
+        notification.attributes('-topmost', True)
+
+        # Позиционируем в правом верхнем углу родительского окна
+        main_x = self.winfo_x()
+        main_y = self.winfo_y()
+        main_width = self.winfo_width()
+        notif_width = 450
+        notif_height = 150 + (len(message.splitlines()) * 20)
+        x = main_x + main_width - notif_width - 20
+        y = main_y + 80
+        notification.geometry(f"{notif_width}x{notif_height}+{x}+{y}")
+
+        # Фрейм с рамкой
+        frame = ctk.CTkFrame(
+            notification,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#ff9800"
+        )
+        frame.pack(fill="both", expand=True, padx=2, pady=2)
+
+        # Верхняя полоса (оранжевая для предупреждения)
+        color_bar = ctk.CTkFrame(frame, fg_color="#ff9800", height=8, corner_radius=0)
+        color_bar.pack(fill="x")
+
+        content = ctk.CTkFrame(frame, fg_color="white")
+        content.pack(fill="both", expand=True, padx=15, pady=12)
+
+        # Заголовок
+        header = ctk.CTkFrame(content, fg_color="white")
+        header.pack(fill="x")
+        icon = ctk.CTkLabel(header, text="⚠️", font=ctk.CTkFont(size=24), text_color="#ff9800")
+        icon.pack(side="left")
+        title = ctk.CTkLabel(header, text="Внимание: аномалии в данных",
+                             font=ctk.CTkFont(size=14, weight="bold"), text_color="#333")
+        title.pack(side="left", padx=(8, 0))
+
+        # Кнопка закрытия
+        close_btn = ctk.CTkButton(
+            header, text="✕", width=24, height=24,
+            fg_color="transparent", hover_color="#f0f0f0",
+            text_color="#999", font=ctk.CTkFont(size=14),
+            command=notification.destroy
+        )
+        close_btn.pack(side="right")
+
+        # Разделитель
+        ctk.CTkFrame(content, fg_color="#e0e0e0", height=1).pack(fill="x", pady=(8, 10))
+
+        # Текст сообщения
+        msg_label = ctk.CTkLabel(
+            content, text=message,
+            font=ctk.CTkFont(size=12),
+            text_color="#333", justify="left",
+            wraplength=notif_width - 40
+        )
+        msg_label.pack(anchor="w", pady=5)
+
+        # Автоматическое закрытие через 8 секунд
+        # notification.after(8000, notification.destroy)
 
 
 class AddData(ctk.CTkToplevel):
@@ -1454,19 +1602,25 @@ class AddData(ctk.CTkToplevel):
 
             self.entry1 = ctk.CTkEntry(self.page, width=45)
             self.entry1.grid(row=1, column=0, padx=(20, 0), pady=(0, 0))
+            self.entry1.bind("<Control-v>", self.paste_from_clipboard)
+
 
             self.entry2 = ctk.CTkEntry(self.page)
             self.entry2.grid(row=1, column=1, padx=(20, 0), pady=(0, 0))
+            self.entry2.bind("<Control-v>", self.paste_from_clipboard)
+
 
             self.entry3 = ctk.CTkEntry(self.page)
             self.entry3.grid(row=1, column=2, padx=(20, 0), pady=(0, 0))
+            self.entry3.bind("<Control-v>", self.paste_from_clipboard)
+
 
             self.db.c.execute(f'''SELECT nazvanie FROM raion''')
             values = self.db.c.fetchall()
             for i in range(len(values)):
                 values[i] = str(*values[i])
 
-            self.combobox = ctk.CTkComboBox(self.page, width=160, values=values, state='readonly')
+            self.combobox = ctk.CTkComboBox(self.page, width=160, values=sorted(values), state='readonly')
             self.combobox.grid(row=1, column=3, padx=(20, 0), pady=(0, 0))
 
             self.add_btn = ctk.CTkButton(self.page, width=80, text='Добавить', command=self.open_agree)
@@ -1556,6 +1710,15 @@ class AddData(ctk.CTkToplevel):
 
             self.flag = False
 
+    def paste_from_clipboard(self, event):
+        try:
+            # Получаем текст из буфера обмена
+            clipboard_text = self.clipboard_get()
+            # Вставляем в позицию курсора
+            self.entry.insert(ctk.INSERT, clipboard_text)
+        except:
+            pass  # Буфер обмена пуст или недоступен
+
     def combobox_activate(self, temp):
         self.db.c.execute(f'''SELECT nazvanie FROM organization WHERE god = {self.combobox_years.get()}''')
         values = self.db.c.fetchall()
@@ -1632,7 +1795,7 @@ class AddData(ctk.CTkToplevel):
         if flag:
             self.insert_data()
             self.app.refresh_years()
-            self.on_closing()
+            #self.on_closing()
 
 
 class EditData(ctk.CTkToplevel):
