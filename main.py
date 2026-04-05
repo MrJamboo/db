@@ -858,7 +858,7 @@ class App(ctk.CTk):
 
         self.btn8 = ctk.CTkButton(self.tabview.tab("Группировки"), width=393,
                                   text='Создать дашборд', font=('Arial', 14),
-                                  fg_color='#e67e00', hover_color='#bd6800',
+                                  fg_color='#4CAF50', hover_color='#45a049',
                                   command=lambda: dashboard.DashboardWindow(AVAILABLE_YEARS))
         self.btn8.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
@@ -1476,7 +1476,7 @@ class Table(ctk.CTkToplevel):
         msg_label.pack(anchor="w", pady=5)
 
         # Автоматическое закрытие через 8 секунд
-        # notification.after(8000, notification.destroy)
+        notification.after(15000, notification.destroy)
 
 
 class AddData(ctk.CTkToplevel):
