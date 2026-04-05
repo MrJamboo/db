@@ -8,13 +8,13 @@ import analytic
 from aireport import AIReport
 
 
-# ctk.set_appearance_mode("light")  # Светлая тема
-# ctk.set_default_color_theme("green")  # Цветовая тема
-
 
 class DashboardWindow(ctk.CTkToplevel):
     def __init__(self, years):
         super().__init__()
+
+        self.active_notifications = []
+        self.last_recommendation_metric = None
 
         # Настройки окна
         self.title("📊 Дашборд аналитики")
@@ -177,6 +177,14 @@ class DashboardWindow(ctk.CTkToplevel):
     def on_table_change(self, choice):
         """Обработчик изменения таблицы"""
         self.current_table = choice
+        self.last_recommendation_metric = None  # Сброс
+        # Закрываем все активные уведомления
+        for notif in self.active_notifications:
+            try:
+                notif.destroy()
+            except:
+                pass
+        self.active_notifications.clear()
         self.show_notification(f"Выбрана таблица: {choice}", "info")
         if choice in GROUP_MODULE_TITLES[0]:
 
@@ -193,6 +201,7 @@ class DashboardWindow(ctk.CTkToplevel):
     def on_year_change(self, choice):
         """Обработчик изменения года"""
         self.current_year = choice
+        self.last_recommendation_metric = None  # Сброс, чтобы рекомендации снова показывались
         self.show_notification(f"Выбран {choice} год", "info")
 
 
@@ -241,6 +250,7 @@ class DashboardWindow(ctk.CTkToplevel):
             control_frame,
             values=self.metrics,
             variable=self.metric_var,
+            command=self.on_metric_change,
             width=400,
             state='readonly',
             fg_color="white",
@@ -696,3 +706,237 @@ class DashboardWindow(ctk.CTkToplevel):
         """Закрывает окно"""
         self.grab_release()
         self.destroy()
+
+    def get_chart_recommendation(self, metric):
+        """
+        Возвращает рекомендуемый тип графика и сообщение на основе правил (если — то)
+        """
+        # Правило 1: удельные веса и доли → круговая диаграмма
+        if "удельный" in metric.lower() or "доля" in metric.lower():
+            return "Круговая", "Для отображения удельных весов и процентных долей рекомендуется круговая диаграмма."
+
+        # Правило 2: средние значения и показатели на 1 хозяйство → столбчатая
+        if "среднее" in metric.lower() or "в среднем" in metric.lower() or "на 1 хозяйство" in metric or "средняя" in metric.lower():
+            return "Столбчатая", "Для сравнения средних значений между группами удобнее всего столбчатая диаграмма."
+
+        # Правило 3: рентабельность, прибыль, себестоимость, цена, затраты → точечная
+        if any(keyword in metric.lower() for keyword in
+               ["рентабельность", "прибыль", "себестоимость", "затраты"]):
+            return "Точечная", "Для выявления взаимосвязи между показателями рекомендуется точечная диаграмма."
+
+        # Правило 4: количество хозяйств → столбчатая
+        if "количество хозяйств" in metric.lower():
+            return "Столбчатая", "Для сравнения количества хозяйств по группам удобна столбчатая диаграмма."
+
+        # Правило 5: поголовье, производство, надой, приплод → столбчатая
+        if any(keyword in metric.lower() for keyword in ["поголовье", "производство молока", "удой", "приплод"]):
+            return "Столбчатая", "Для наглядного сравнения объёмных показателей между группами рекомендуется столбчатая диаграмма."
+
+        # Правило 6: уровень товарности → линейная
+        if "товарность" in metric.lower():
+            return "Линейная", "Для анализа динамики уровня товарности рекомендуется линейная диаграмма (при наличии данных по годам)."
+
+        # Правило 7: государственная поддержка → столбчатая
+        if "государственной поддержки" in metric.lower():
+            return "Столбчатая", "Для сравнения объёмов государственной поддержки по группам удобна столбчатая диаграмма."
+
+        # Правило 8: группировочный признак → столбчатая
+        if "группировочного признака" in metric.lower():
+            return "Столбчатая", "Для отображения распределения группировочного признака рекомендуется столбчатая диаграмма."
+
+        return None, None
+
+    def get_additional_metric_recommendation(self, metric):
+        """
+        Возвращает рекомендуемый дополнительный показатель для совместного анализа
+        """
+        recommendations = {
+            "Производственная себестоимость 1 ц молока (руб.)":
+                "Средняя цена реализации 1 ц молока (руб.)",
+            "Средняя цена реализации 1 ц молока (руб.)":
+                "Производственная себестоимость 1 ц молока (руб.)",
+            "Удельный вес группы по поголовью молочного стада (%)":
+                "Удельный вес группы по производству молока (%)",
+            "Удельный вес группы по производству молока (%)":
+                "Удельный вес группы по поголовью молочного стада (%)",
+            "Среднегодовой удой на 1 корову (кг/гол.)":
+                "Средние затраты на одну корову в год (тыс. руб.)",
+            "Средние затраты на одну корову в год (тыс. руб.)":
+                "Среднегодовой удой на 1 корову (кг/гол.)",
+            "Валовая рентабельность реализованного молока (%)":
+                "Производственная себестоимость 1 ц молока (руб.)",
+            "Получено прибыли от реализации 1 ц молока (руб.)":
+                "Производственная себестоимость 1 ц молока (руб.)",
+            "Уровень товарности (%)":
+                "Производство молока в среднем на 1 хозяйство (ц)",
+            "Поголовье коров в среднем на 1 хозяйство (гол.)":
+                "Производство молока в среднем на 1 хозяйство (ц)",
+            "Удельный вес группы по сумме полученной государственной поддержки (%)":
+                "Удельный вес группы по производству молока (%)",
+        }
+        return recommendations.get(metric, None)
+
+    def get_combined_recommendation_message(self, metric):
+        """
+        Формирует список строк с рекомендациями для вывода в колонку
+        """
+        chart_type, chart_message = self.get_chart_recommendation(metric)
+        additional_metric = self.get_additional_metric_recommendation(metric)
+
+        if not chart_type and not additional_metric:
+            return None
+
+        message_lines = []
+
+        if chart_type:
+            message_lines.append(f"📊 Рекомендуемый тип диаграммы: {chart_type}")
+            message_lines.append(f"   {chart_message}")
+
+        if additional_metric:
+            # Проверяем, не добавлен ли уже этот показатель
+            if additional_metric not in [g['metric'] for g in self.graphs]:
+                message_lines.append("")
+                message_lines.append(f"🔗 Связанный показатель:")
+                message_lines.append(f"   {additional_metric}")
+                message_lines.append(f"   (для более глубокого анализа)")
+
+        return message_lines if message_lines else None
+
+    def show_slide_notification(self, message_lines):
+        """
+        Показывает уведомление справа, с текстом в колонку (без анимаций)
+        """
+        # Создаём окно уведомления
+        notification = ctk.CTkToplevel(self)
+        notification.title("")
+        notification.overrideredirect(True)
+        notification.configure(fg_color="white")
+        notification.attributes('-topmost', True)
+
+        # Получаем размеры основного окна
+        main_x = self.winfo_x()
+        main_y = self.winfo_y()
+        main_width = self.winfo_width()
+
+        # Настройки уведомления
+        notif_width = 380
+        notif_height = 100 + (len(message_lines) * 28)  # Динамическая высота
+
+        # Позиция (справа, фиксированная)
+        x = main_x + main_width - notif_width - 15
+        y = main_y + 170  # Отступ сверху
+
+        notification.geometry(f"{notif_width}x{notif_height}+{x}+{y}")
+
+        # Основной фрейм
+        main_frame = ctk.CTkFrame(
+            notification,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#cccccc"
+        )
+        main_frame.pack(fill="both", expand=True, padx=2, pady=2)
+
+        # Верхняя цветная полоса
+        color_bar = ctk.CTkFrame(
+            main_frame,
+            fg_color="#4CAF50",
+            height=8,
+            corner_radius=0
+        )
+        color_bar.pack(fill="x")
+
+        # Контейнер для содержимого
+        content_frame = ctk.CTkFrame(main_frame, fg_color="white")
+        content_frame.pack(fill="both", expand=True, padx=15, pady=12)
+
+        # Иконка и заголовок в одной строке
+        header_frame = ctk.CTkFrame(content_frame, fg_color="white")
+        header_frame.pack(fill="x")
+
+        icon_label = ctk.CTkLabel(
+            header_frame,
+            text="💡",
+            font=ctk.CTkFont(size=20),
+            text_color="#4CAF50"
+        )
+        icon_label.pack(side="left")
+
+        title_label = ctk.CTkLabel(
+            header_frame,
+            text="Рекомендация",
+            font=ctk.CTkFont(size=14, weight="bold"),
+            text_color="#333333"
+        )
+        title_label.pack(side="left", padx=(8, 0))
+
+        # Кнопка закрытия
+        close_btn = ctk.CTkButton(
+            header_frame,
+            text="✕",
+            width=24,
+            height=24,
+            fg_color="transparent",
+            hover_color="#f0f0f0",
+            text_color="#999999",
+            font=ctk.CTkFont(size=14),
+            command=notification.destroy
+        )
+        close_btn.pack(side="right")
+
+        # Разделитель
+        separator = ctk.CTkFrame(content_frame, fg_color="#e0e0e0", height=1)
+        separator.pack(fill="x", pady=(8, 10))
+
+        # Текст рекомендации в колонку
+        text_frame = ctk.CTkFrame(content_frame, fg_color="white")
+        text_frame.pack(fill="both", expand=True)
+
+        for line in message_lines:
+            if line.startswith("   "):
+                label = ctk.CTkLabel(
+                    text_frame,
+                    text=line,
+                    font=ctk.CTkFont(size=11),
+                    text_color="#666666",
+                    wraplength=320,
+                    justify="left"
+                )
+            elif line == "":
+                ctk.CTkFrame(text_frame, height=5, fg_color="transparent").pack()
+                continue
+            else:
+                label = ctk.CTkLabel(
+                    text_frame,
+                    text=line,
+                    font=ctk.CTkFont(size=12, weight="bold"),
+                    text_color="#333333",
+                    wraplength=320,
+                    justify="left"
+                )
+            label.pack(anchor="w", pady=2)
+
+        # Автоматическое закрытие через 6 секунд
+        notification.after(6000, notification.destroy)
+
+        # Сохраняем в список активных уведомлений
+        self.active_notifications.append(notification)
+
+    def on_metric_change(self, choice):
+        """
+        Обработчик изменения выбранного показателя — выводит рекомендацию
+        """
+        if not choice:
+            return
+
+        # Проверяем, не показывали ли уже рекомендацию для этого показателя
+        if self.last_recommendation_metric == choice:
+            return
+
+        # Формируем сообщение с рекомендацией (список строк для колонки)
+        message_lines = self.get_combined_recommendation_message(choice)
+
+        if message_lines:
+            self.show_slide_notification(message_lines)
+            self.last_recommendation_metric = choice

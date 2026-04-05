@@ -27,7 +27,7 @@ class AIReport(ctk.CTkToplevel):
         text = f"Данные для анализа:\n\n"
         for row in data:
             text += " | ".join(str(cell) for cell in row) + "\n"
-        print(text)
+
         # Создаем фрейм для прогресс-бара и статуса
         self.progress_frame = ctk.CTkFrame(self)
         self.progress_frame.pack(fill="x", padx=20, pady=(0, 20))
