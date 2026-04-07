@@ -15,7 +15,7 @@ class DB:
 db = DB()
 
 
-def grouping(interval, groups_count, number, god=2022):
+def grouping(interval, groups_count, number, god):
     count = 0 - interval
     intervals = []
     for i in range(groups_count):
@@ -237,7 +237,10 @@ def calculate_udelniy_ves(dct: dict):
         summ_all += sum(general_mass[i])
     for j in range(len(general_mass)):
         summ_one = sum(general_mass[j])
-        result = round(summ_one / summ_all * 100, 1)
+        try:
+            result = round(summ_one / summ_all * 100, 1)
+        except ZeroDivisionError:
+            result = 0
         dct[keys[keys_idx]] = result
         keys_idx += 1
     return dct
