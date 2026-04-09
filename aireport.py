@@ -18,7 +18,7 @@ class AIReport(ctk.CTkToplevel):
         self.grab_set()
 
         # API ключ (в реальном приложении лучше хранить в переменных окружения)
-        self.api_key = 'mmRKFjuOXpoYwmv2TpoGwG8AZaQyWshY'
+        self.api_key = 'Eq2Spf5ZmPGtyxR3duIXqWuwGyTxuUb8' # 'H0AKlHQMWKkEnC5h0aabchSHtms3LTH6'
         self.model = "mistral-small-latest"
 
         self.create_widgets(data)

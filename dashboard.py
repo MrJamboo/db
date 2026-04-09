@@ -568,7 +568,7 @@ class DashboardWindow(ctk.CTkToplevel):
         values = graph['values']
 
         # Фильтруем нулевые значения для некоторых типов графиков
-        non_zero_indices = [i for i, v in enumerate(values) if v > 0]
+        non_zero_indices = [i for i, v in enumerate(values)] # if v > 0
         non_zero_categories = [categories[i] for i in non_zero_indices]
         non_zero_values = [values[i] for i in non_zero_indices]
 
@@ -588,7 +588,9 @@ class DashboardWindow(ctk.CTkToplevel):
                     ax.text(bar.get_x() + bar.get_width() / 2., height,
                             f'{val:.1f}', ha='center', va='bottom', fontsize=9, color='#333333')
 
-
+            ax.set_title(f"{graph['metric']}\n({graph['table']}, {graph['year']} г.)", fontsize=10, fontweight='bold',
+                         pad=8,
+                         color='#333333')
 
         elif graph['chart_type'] == "Линейная":
             x = range(len(non_zero_categories))
@@ -601,6 +603,10 @@ class DashboardWindow(ctk.CTkToplevel):
             for i, val in enumerate(non_zero_values):
                 if val > 0:
                     ax.text(i, val, f'{val:.1f}', ha='center', va='bottom', fontsize=7, color='#333333')
+
+            ax.set_title(f"{graph['metric']}\n({graph['table']}, {graph['year']} г.)", fontsize=10, fontweight='bold',
+                         pad=8,
+                         color='#333333')
 
         elif graph['chart_type'] == "Точечная":
             # Для точечной диаграммы используем индексы как x
@@ -615,30 +621,53 @@ class DashboardWindow(ctk.CTkToplevel):
             cbar.ax.yaxis.set_tick_params(color='#333333')
             cbar.outline.set_edgecolor('#333333')
 
+            ax.set_title(f"{graph['metric']}\n({graph['table']}, {graph['year']} г.)", fontsize=10, fontweight='bold',
+                         pad=8,
+                         color='#333333')
+
         elif graph['chart_type'] == "Круговая":
             if sum(values) > 0:
                 pie_values = [v for v in values if v > 0]
                 pie_labels = [categories[i] for i, v in enumerate(values) if v > 0]
                 if pie_values:
+                    # Увеличиваем ширину фигуры, чтобы было место для заголовка и легенды
+                    fig.set_size_inches(6.5, 4.5)  # было (5,4) – увеличили ширину
+
                     wedges, texts, autotexts = ax.pie(
                         pie_values,
-                        labels=pie_labels,
+                        labels=None,
                         autopct='%1.1f%%',
                         startangle=90,
-                        labeldistance=1.1,  # Расстояние для подписей
-                        rotatelabels=False,  # Не поворачивать подписи
-                        textprops={'fontsize': 8, 'color': '#333333', 'rotation': 0}
+                        pctdistance=0.8,
+                        textprops={'fontsize': 8, 'color': 'white', 'weight': 'bold'}
                     )
-
                     for autotext in autotexts:
                         autotext.set_color('white')
                         autotext.set_fontweight('bold')
 
-        # Настраиваем внешний вид
-        ax.set_title(f"{graph['metric']}\n({graph['table']}, {graph['year']} г.)", fontsize=10, fontweight='bold', pad=8,
-                     color='#333333')
-        # ax.set_ylabel(graph['metric'], fontsize=9, color='#333333')
-        #
+                    total = sum(pie_values)
+                    legend_labels = [f'{label}: {val:.1f} ({val / total * 100:.1f}%)'
+                                     for label, val in zip(pie_labels, pie_values)]
+
+                    # Легенда справа
+                    ax.legend(wedges, legend_labels,
+                              loc='center left',
+                              bbox_to_anchor=(1, 0.5),
+                              fontsize=7,
+                              frameon=True,
+                              fancybox=True,
+                              shadow=True)
+
+                    # Заголовок – принудительно центрируем по всей фигуре, а не по осям
+                    fig.suptitle(f"{graph['metric']}\n({graph['table']}, {graph['year']} г.)",
+                                 fontsize=10, fontweight='bold', x=0.5, y=0.98)
+
+                    ax.axis('equal')
+
+                    # Настраиваем отступы: оставляем больше места слева для длинных названий в легенде?
+                    # Но заголовок теперь привязан к фигуре, поэтому его не обрежет.
+                    plt.subplots_adjust(left=0.05, right=0.78, top=0.90, bottom=0.08)
+
         fig.tight_layout()
 
         # Встраиваем в Tkinter
