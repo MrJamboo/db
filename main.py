@@ -1340,12 +1340,12 @@ class Table(ctk.CTkToplevel):
             col_index = None
             for i, col in enumerate(self.column_names):
                 display_name = CONSTANTS.get(col, col)
-                if "государственная поддержка молочной отрасли" in display_name.lower():
+                if "производственная себестоимость молока" in display_name.lower():
                     col_index = i
                     break
             if col_index is None:
                 return  # столбец не найден
-            metric_name = "Государственная поддержка молочной отрасли (тыс. руб.)"
+            metric_name = "производственная себестоимость молока - всего (тыс. руб.)"
         elif table_name == VALUES_CB[5]:
             col_index = None
             for i, col in enumerate(self.column_names):
@@ -1394,7 +1394,7 @@ class Table(ctk.CTkToplevel):
 
         # Сортируем по убыванию отклонения и берём топ-3
         anomalies.sort(key=lambda x: x[1], reverse=True)
-        top_anomalies = anomalies[:3]
+        top_anomalies = anomalies
 
         # Формируем сообщение
         message_lines = [
@@ -2762,7 +2762,6 @@ class CorrelationInterface(ctk.CTkToplevel):
 
         # Открываем окно результатов с готовыми данными
         analysis_window = correlation.CorrelationAnalysisWindow(
-            parent=self.app,
             x_name=x_name,
             y_names=y_names,
             year=year,
