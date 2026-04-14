@@ -3,6 +3,7 @@ from tkinter import filedialog
 from openpyxl import Workbook, load_workbook
 import os
 import customtkinter as ctk
+from CTkMessagebox import CTkMessagebox
 import sqlite3
 
 
@@ -13,6 +14,7 @@ import analytic
 import math
 from graph import *
 import dashboard
+import correlation
 
 ctk.set_appearance_mode("light")  # Modes: "System" (standard), "Dark", "Light"
 ctk.set_default_color_theme("blue")  # Themes: "blue" (standard), "green", "dark-blue"
@@ -864,7 +866,7 @@ class App(ctk.CTk):
 
         self.btn8 = ctk.CTkButton(self.tabview.tab("Корр-рег анализ"), width=393,
                                   text='Корреляционно-регрессионый анализ', font=('Arial', 14),
-                                  command=lambda: Correlation().init_main())
+                                  command=lambda: CorrelationInterface().init_main())
         self.btn8.grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
 
     def execute_btn1(self, condition, symbol, avg, year):
@@ -1338,12 +1340,12 @@ class Table(ctk.CTkToplevel):
             col_index = None
             for i, col in enumerate(self.column_names):
                 display_name = CONSTANTS.get(col, col)
-                if "государственная поддержка молочной отрасли" in display_name.lower():
+                if "производственная себестоимость молока" in display_name.lower():
                     col_index = i
                     break
             if col_index is None:
                 return  # столбец не найден
-            metric_name = "Государственная поддержка молочной отрасли (тыс. руб.)"
+            metric_name = "производственная себестоимость молока - всего (тыс. руб.)"
         elif table_name == VALUES_CB[5]:
             col_index = None
             for i, col in enumerate(self.column_names):
@@ -1392,7 +1394,7 @@ class Table(ctk.CTkToplevel):
 
         # Сортируем по убыванию отклонения и берём топ-3
         anomalies.sort(key=lambda x: x[1], reverse=True)
-        top_anomalies = anomalies[:3]
+        top_anomalies = anomalies
 
         # Формируем сообщение
         message_lines = [
@@ -2633,7 +2635,7 @@ class Error(ctk.CTkToplevel, Exception):
         self.btn_close.place(x=70, y=65)
 
 
-class Correlation(ctk.CTkToplevel):
+class CorrelationInterface(ctk.CTkToplevel):
     def __init__(self):
         super().__init__()
         self.title('Корреляционно-регрессионый анализ')
@@ -2732,12 +2734,203 @@ class Correlation(ctk.CTkToplevel):
         self.checkbox[self.radio_var.get()].configure(state=tk.DISABLED)
 
     def make_correlation(self):
-        data_for_correlation = {'X': [], 'Y': []}
-        selected_columns = {'X': [], 'Y': []}
-        selected_columns['X'].append(CORRELATION_REGRESS_COLUMNS[self.radio_var.get()])
+        # Независимая переменная (Y) – радиокнопка
+        y_names = [CORRELATION_REGRESS_COLUMNS[self.radio_var.get()]]
+
+        # Зависимые переменные (X) – чекбоксы
+        x_names = []
         for i in range(len(CORRELATION_REGRESS_COLUMNS)):
             if self.checkbox[i].get():
-                selected_columns['Y'].append(self.checkbox[i].get())
+                x_names.append(self.checkbox[i].get())
+
+        if not x_names:
+            ctk.CTkMessageBox(title="Ошибка", message="Выберите хотя бы один X-показатель", icon="warning")
+            return
+
+        year = int(self.combobox1.get())
+        model_type = self.combobox2.get()
+
+        # Сбор данных для Y (независимой переменной)
+        y_values_dict = {}
+        for y_name in y_names:
+            y_data = self._get_indicator_data(y_name, year)
+            if not y_data:
+                ctk.CTkMessageBox(title="Ошибка",
+                                  message=f"Нет данных для показателя: {y_name} за {year} год",
+                                  icon="warning")
+                return
+            y_values_dict[y_name] = y_data
+
+        # Сбор данных для X (зависимых переменных)
+        x_values_dict = {}
+        x_names_filtered = []
+        for x_name in x_names:
+            x_data = self._get_indicator_data(x_name, year)
+            if not x_data:
+                ctk.CTkMessageBox(title="Предупреждение",
+                                  message=f"Нет данных для показателя: {x_name} за {year} год.\n"
+                                          f"Этот показатель будет пропущен.",
+                                  icon="warning")
+                continue
+            x_values_dict[x_name] = x_data
+            x_names_filtered.append(x_name)
+
+        if not x_names_filtered:
+            ctk.CTkMessageBox(title="Ошибка",
+                              message="Нет данных ни для одного из выбранных X-показателей",
+                              icon="warning")
+            return
+
+        # Пересечение организаций, имеющих все данные
+        common_ids = set(y_values_dict[y_names[0]].keys())
+        for x_data in x_values_dict.values():
+            common_ids &= set(x_data.keys())
+
+        if not common_ids:
+            ctk.CTkMessageBox(title="Ошибка",
+                              message="Нет организаций, для которых есть данные по всем выбранным показателям",
+                              icon="warning")
+            return
+
+        # Получаем названия организаций
+        self.db.c.execute("SELECT id, nazvanie FROM organization")
+        id_to_name = dict(self.db.c.fetchall())
+
+        organizations = []
+        final_y_values_dict = {y_name: [] for y_name in y_names}
+        final_x_values_dict = {x_name: [] for x_name in x_names_filtered}
+
+        for oid in sorted(common_ids):
+            organizations.append(id_to_name.get(oid, str(oid)))
+            for y_name in y_names:
+                final_y_values_dict[y_name].append(y_values_dict[y_name][oid])
+            for x_name in x_names_filtered:
+                final_x_values_dict[x_name].append(x_values_dict[x_name][oid])
+
+        if len(organizations) < 3:
+            ctk.CTkMessageBox(title="Ошибка",
+                              message=f"Недостаточно данных для анализа (найдено {len(organizations)} организаций).\n"
+                                      f"Требуется минимум 3 организации с полными данными.",
+                              icon="warning")
+            return
+
+        # Закрываем окно выбора и открываем окно результатов
+        self.destroy()
+
+        analysis_window = correlation.CorrelationAnalysisWindow(
+            x_names=x_names_filtered,  # зависимые переменные (X)
+            y_names=y_names,  # независимая переменная (Y)
+            year=year,
+            model_type=model_type,
+            organizations=organizations,
+            x_values_dict=final_x_values_dict,
+            y_values_dict=final_y_values_dict
+        )
+
+    def _get_raw_data(self, table, column, year):
+        """Получить значения прямого столбца из таблицы cow или milk"""
+        self.db.c.execute(f'''
+            SELECT id_organization, {column}
+            FROM {table}
+            WHERE god = {year}
+        ''')
+        rows = self.db.c.fetchall()
+        return {row[0]: row[1] for row in rows if row[1] is not None}
+
+    def _get_indicator_data(self, indicator_name, year):
+        """
+        Возвращает dict {id_организации: значение} для любого показателя.
+        indicator_name — отображаемое имя (из CORRELATION_REGRESS_COLUMNS)
+        """
+        # 1. Если показатель расчётный (есть в VALUES_CB_CALCULATE)
+        if indicator_name in VALUES_CB_CALCULATE:
+            col_names, calc_rows = self.app.make_calculations(indicator_name, year)
+            # Определяем тип возвращаемых данных
+            if calc_rows and len(calc_rows[0]) == 3:
+                third = calc_rows[0][2]
+                if isinstance(third, int):
+                    return {row[2]: row[1] for row in calc_rows}
+                else:
+                    # Нужно отобразить название организации в id
+                    name_to_id = {}
+                    self.db.c.execute("SELECT id, nazvanie FROM organization")
+                    for oid, name in self.db.c.fetchall():
+                        name_to_id[name] = oid
+                    return {name_to_id[row[2]]: row[1] for row in calc_rows if row[2] in name_to_id}
+            return {}
+
+        # 2. Прямые показатели из таблиц
+        direct_mapping = {
+            "Средне-годовое поголовье (гол.)": ("cow", "srednegodovoe_pogolovie"),
+            "Затраты на молочное стадо - всего (тыс. руб.)": ("cow", "zatrati_na_molochnoe_stado"),
+            "Приплод (гол.)": ("cow", "priplod"),
+            "Произведено молока (ц)": ("milk", "proizvedeno_moloka"),
+            "Производственная себестоимость молока - всего (тыс. руб.)": (
+            "milk", "proizvodstvennaya_sebestoimost_moloka"),
+            "Реализовано молока (ц)": ("milk", "realizovano_moloka"),
+            "Полная себестоимость реализованного молока (тыс. руб.)": (
+            "milk", "polnaya_sebestoimost_realizovanogo_moloka"),
+            "Выручка от реализации молока - всего (тыс. руб.)": ("milk", "virychka_ot_realizacii_moloka"),
+            "Государственная поддержка молочной отрасли (тыс. руб.)": (
+            "milk", "gosudarstvennaya_podderska_molochnoy_otrasli"),
+            "Площадь сельскохозяйственных угодий, га": ("organization", "ploshad_selskoxozyastvennih_ugodiy"),
+        }
+
+        if indicator_name in direct_mapping:
+            table, col = direct_mapping[indicator_name]
+            if table == "organization":
+                self.db.c.execute(f"SELECT id, {col} FROM organization")
+                rows = self.db.c.fetchall()
+                return {row[0]: row[1] for row in rows if row[1] is not None}
+            else:
+                self.db.c.execute(f'''
+                    SELECT id_organization, {col}
+                    FROM {table}
+                    WHERE god = {year}
+                ''')
+                rows = self.db.c.fetchall()
+                return {row[0]: row[1] for row in rows if row[1] is not None}
+
+        return {}
+
+    def collect_data_for_analysis(self, x_name, y_names, year):
+        """
+        Собирает данные для X и всех Y в виде DataFrame-подобной структуры.
+        Возвращает:
+            organizations: list названий организаций
+            x_values: list значений X
+            y_values_dict: dict {y_name: list значений}
+        """
+        # Получаем данные для X
+        x_data = self._get_indicator_data(x_name, year)
+        # Получаем данные для каждого Y
+        y_data_dict = {}
+        for y_name in y_names:
+            y_data_dict[y_name] = self._get_indicator_data(y_name, year)
+
+        # Находим пересечение организаций, для которых есть все значения
+        common_ids = set(x_data.keys())
+        for y_data in y_data_dict.values():
+            common_ids &= set(y_data.keys())
+
+        if not common_ids:
+            return [], [], {}
+
+        # Получаем названия организаций
+        self.db.c.execute("SELECT id, nazvanie FROM organization")
+        id_to_name = dict(self.db.c.fetchall())
+
+        organizations = []
+        x_values = []
+        y_values_dict = {y_name: [] for y_name in y_names}
+
+        for oid in sorted(common_ids):
+            organizations.append(id_to_name.get(oid, str(oid)))
+            x_values.append(x_data[oid])
+            for y_name in y_names:
+                y_values_dict[y_name].append(y_data_dict[y_name][oid])
+
+        return organizations, x_values, y_values_dict
 
 
 class ChooseDiagram(ctk.CTkToplevel):

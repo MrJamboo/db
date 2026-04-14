@@ -737,9 +737,6 @@ class DashboardWindow(ctk.CTkToplevel):
         self.destroy()
 
     def get_chart_recommendation(self, metric):
-        """
-        Возвращает рекомендуемый тип графика и сообщение на основе правил (если — то)
-        """
         # Правило 1: удельные веса и доли → круговая диаграмма
         if "удельный" in metric.lower() or "доля" in metric.lower():
             return "Круговая", "Для отображения удельных весов и процентных долей рекомендуется круговая диаграмма."

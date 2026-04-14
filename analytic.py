@@ -15,7 +15,7 @@ class DB:
 db = DB()
 
 
-def grouping(interval, groups_count, number, god=2022):
+def grouping(interval, groups_count, number, god):
     count = 0 - interval
     intervals = []
     for i in range(groups_count):
