@@ -1394,7 +1394,7 @@ class Table(ctk.CTkToplevel):
 
         # Сортируем по убыванию отклонения и берём топ-3
         anomalies.sort(key=lambda x: x[1], reverse=True)
-        top_anomalies = anomalies
+        top_anomalies = anomalies[:3]
 
         # Формируем сообщение
         message_lines = [
@@ -2744,7 +2744,7 @@ class CorrelationInterface(ctk.CTkToplevel):
                 x_names.append(self.checkbox[i].get())
 
         if not x_names:
-            ctk.CTkMessageBox(title="Ошибка", message="Выберите хотя бы один X-показатель", icon="warning")
+            CTkMessagebox(title="Ошибка", message="Выберите хотя бы один X-показатель", icon="warning")
             return
 
         year = int(self.combobox1.get())
@@ -2755,7 +2755,7 @@ class CorrelationInterface(ctk.CTkToplevel):
         for y_name in y_names:
             y_data = self._get_indicator_data(y_name, year)
             if not y_data:
-                ctk.CTkMessageBox(title="Ошибка",
+                CTkMessagebox(title="Ошибка",
                                   message=f"Нет данных для показателя: {y_name} за {year} год",
                                   icon="warning")
                 return
@@ -2808,7 +2808,7 @@ class CorrelationInterface(ctk.CTkToplevel):
                 final_x_values_dict[x_name].append(x_values_dict[x_name][oid])
 
         if len(organizations) < 3:
-            ctk.CTkMessageBox(title="Ошибка",
+            CTkMessagebox(title="Ошибка",
                               message=f"Недостаточно данных для анализа (найдено {len(organizations)} организаций).\n"
                                       f"Требуется минимум 3 организации с полными данными.",
                               icon="warning")
