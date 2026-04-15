@@ -2767,7 +2767,7 @@ class CorrelationInterface(ctk.CTkToplevel):
         for x_name in x_names:
             x_data = self._get_indicator_data(x_name, year)
             if not x_data:
-                ctk.CTkMessageBox(title="Предупреждение",
+                CTkMessagebox(title="Предупреждение",
                                   message=f"Нет данных для показателя: {x_name} за {year} год.\n"
                                           f"Этот показатель будет пропущен.",
                                   icon="warning")
@@ -2776,7 +2776,7 @@ class CorrelationInterface(ctk.CTkToplevel):
             x_names_filtered.append(x_name)
 
         if not x_names_filtered:
-            ctk.CTkMessageBox(title="Ошибка",
+            CTkMessagebox(title="Ошибка",
                               message="Нет данных ни для одного из выбранных X-показателей",
                               icon="warning")
             return
@@ -2787,7 +2787,7 @@ class CorrelationInterface(ctk.CTkToplevel):
             common_ids &= set(x_data.keys())
 
         if not common_ids:
-            ctk.CTkMessageBox(title="Ошибка",
+            CTkMessagebox(title="Ошибка",
                               message="Нет организаций, для которых есть данные по всем выбранным показателям",
                               icon="warning")
             return
