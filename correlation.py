@@ -474,7 +474,7 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
     # -------------------- Основной анализ --------------------
     def perform_analysis(self):
         if len(self.organizations) < 3:
-            self.results_label.configure(text="⚠️ Недостаточно данных для проведения анализа.\nТребуется минимум 3 организации с полными данными.")
+            self.results_label.configure(text="⚠️ Недостаточно данных для проведения анализа.\nТребуются минимум 3 организации с полными данными.")
             return
 
         results_text = ""
