@@ -8,7 +8,7 @@ from scipy import stats
 from scipy.stats import t
 from sklearn.metrics import r2_score
 from sklearn.linear_model import LinearRegression
-
+from sklearn.preprocessing import PolynomialFeatures
 
 class CorrelationAnalysisWindow(ctk.CTkToplevel):
     def __init__(self, x_names, y_names, year, model_type, organizations, x_values_dict, y_values_dict):
@@ -22,11 +22,9 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
         self.x_values_dict = x_values_dict
         self.y_values_dict = y_values_dict
 
-        # Определяем тип анализа
         self.is_multiple = len(x_names) > 1
         self.is_pair = len(x_names) == 1 and len(y_names) >= 1
 
-        # Размер окна
         window_width = 1400 if self.is_multiple else 1200
         window_height = 800
         screen_width = self.winfo_screenwidth()
@@ -37,30 +35,32 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
         self.after(100, self.focus)
 
         self.results = {}
+        self.regression_models = {}   # для прогноза
 
         self.create_widgets()
         self.perform_analysis()
 
-    # -------------------- Создание интерфейса --------------------
+    # -------------------- Интерфейс --------------------
     def create_widgets(self):
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
-        # Вкладка результатов
         self.results_frame = ctk.CTkFrame(self.notebook, fg_color="white")
         self.notebook.add(self.results_frame, text="📊 Результаты анализа")
 
-        # Вкладка графиков
         self.plots_frame = ctk.CTkFrame(self.notebook, fg_color="white")
         self.notebook.add(self.plots_frame, text="📈 Графики")
         self.plots_container = ctk.CTkScrollableFrame(self.plots_frame, fg_color="white")
         self.plots_container.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
-        # Вкладка данных
         self.data_frame = ctk.CTkFrame(self.notebook, fg_color="white")
         self.notebook.add(self.data_frame, text="📋 Исходные данные")
 
-        # Область для текстовых результатов
+        # Вкладка прогноза
+        self.pred_frame = ctk.CTkFrame(self.notebook, fg_color="white")
+        self.notebook.add(self.pred_frame, text="🔮 Прогноз")
+        self.create_prediction_widgets()
+
         self.results_text_frame = ctk.CTkScrollableFrame(self.results_frame, fg_color="white")
         self.results_text_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         self.results_label = ctk.CTkLabel(
@@ -74,13 +74,11 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
     def create_data_table(self):
         table_frame = ctk.CTkFrame(self.data_frame, fg_color="white")
         table_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
-
         columns = ["Организация"] + self.x_names + self.y_names
         self.tree = ttk.Treeview(table_frame, columns=columns, show='headings', height=20)
         for col in columns:
             self.tree.heading(col, text=col)
             self.tree.column(col, width=150, anchor=tk.CENTER)
-
         vsb = ttk.Scrollbar(table_frame, orient="vertical", command=self.tree.yview)
         hsb = ttk.Scrollbar(table_frame, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
@@ -100,6 +98,112 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
             for y_name in self.y_names:
                 row.append(self.y_values_dict[y_name][i])
             self.tree.insert('', tk.END, values=row)
+
+    # -------------------- Прогноз --------------------
+    def create_prediction_widgets(self):
+        top_frame = ctk.CTkFrame(self.pred_frame, fg_color="white")
+        top_frame.pack(fill=tk.X, padx=20, pady=10)
+        ctk.CTkLabel(top_frame, text="Зависимая переменная (Y):").pack(side=tk.LEFT, padx=5)
+        self.pred_y_combo = ctk.CTkComboBox(top_frame, values=self.y_names, state="readonly", width=200)
+        self.pred_y_combo.pack(side=tk.LEFT, padx=5)
+        if self.y_names:
+            self.pred_y_combo.set(self.y_names[0])
+
+        input_frame = ctk.CTkFrame(self.pred_frame, fg_color="white")
+        input_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
+        self.x_entries = {}
+        for x_name in self.x_names:
+            row = ctk.CTkFrame(input_frame, fg_color="white")
+            row.pack(fill=tk.X, pady=5)
+            ctk.CTkLabel(row, text=f"{x_name}:", width=150).pack(side=tk.LEFT, padx=5)
+            ent = ctk.CTkEntry(row, width=200)
+            ent.pack(side=tk.LEFT, padx=5)
+            self.x_entries[x_name] = ent
+
+        self.pred_button = ctk.CTkButton(self.pred_frame, text="Рассчитать прогноз", command=self.calculate_prediction)
+        self.pred_button.pack(pady=10)
+
+        self.pred_output = ctk.CTkTextbox(self.pred_frame, height=200, width=600)
+        self.pred_output.pack(padx=20, pady=10, fill=tk.BOTH, expand=True)
+
+    def calculate_prediction(self):
+        y_name = self.pred_y_combo.get()
+        if not y_name:
+            self.pred_output.delete("1.0", tk.END)
+            self.pred_output.insert(tk.END, "Выберите Y")
+            return
+
+        x_vals = []
+        for x_name in self.x_names:
+            val_str = self.x_entries[x_name].get()
+            if not val_str:
+                self.pred_output.delete("1.0", tk.END)
+                self.pred_output.insert(tk.END, f"Введите значение для {x_name}")
+                return
+            try:
+                val = float(val_str)
+            except:
+                self.pred_output.delete("1.0", tk.END)
+                self.pred_output.insert(tk.END, f"Некорректное число для {x_name}")
+                return
+            x_vals.append(val)
+
+        model_info = self.regression_models.get(y_name)
+        if not model_info:
+            self.pred_output.delete("1.0", tk.END)
+            self.pred_output.insert(tk.END, f"Модель для {y_name} не найдена. Сначала выполните анализ.")
+            return
+
+        if self.is_pair:
+            model_type = model_info['model_type']
+            x_pred = x_vals[0]
+            if model_type == "Линейная":
+                slope = model_info['slope']
+                intercept = model_info['intercept']
+                y_pred = slope * x_pred + intercept
+                n = model_info['n']
+                mean_x = model_info['mean_x']
+                ssx = model_info['ssx']
+                mse = model_info['mse']
+                t_val = t.ppf(0.975, df=n-2)
+                se_mean = np.sqrt(mse * (1/n + (x_pred - mean_x)**2 / ssx))
+                ci_lower = y_pred - t_val * se_mean
+                ci_upper = y_pred + t_val * se_mean
+                se_pred = np.sqrt(mse * (1 + 1/n + (x_pred - mean_x)**2 / ssx))
+                pi_lower = y_pred - t_val * se_pred
+                pi_upper = y_pred + t_val * se_pred
+                out = f"Прогноз Y для X = {x_pred:.4f}:\n"
+                out += f"  Ŷ = {y_pred:.4f}\n"
+                out += f"95% доверительный интервал для среднего: [{ci_lower:.4f}; {ci_upper:.4f}]\n"
+                out += f"95% интервал предсказания: [{pi_lower:.4f}; {pi_upper:.4f}]"
+            elif model_type == "Степенная":
+                a = model_info['a']; b = model_info['b']
+                y_pred = a * (x_pred ** b)
+                out = f"Прогноз Y для X = {x_pred:.4f}:\n  Ŷ = {y_pred:.4f}\n(Доверительный интервал не рассчитывается для степенной модели)"
+            elif model_type == "Экспоненциальная":
+                a = model_info['a']; b = model_info['b']
+                y_pred = a * np.exp(b * x_pred)
+                out = f"Прогноз Y для X = {x_pred:.4f}:\n  Ŷ = {y_pred:.4f}\n(Доверительный интервал не рассчитывается для экспоненциальной модели)"
+            elif model_type == "Полиномиальная":
+                a = model_info['a']; b = model_info['b']; c = model_info['c']
+                y_pred = a + b*x_pred + c*(x_pred**2)
+                out = f"Прогноз Y для X = {x_pred:.4f}:\n  Ŷ = {y_pred:.4f}\n(Доверительный интервал не рассчитывается для полиномиальной модели)"
+            else:
+                out = "Неподдерживаемый тип модели"
+        else:
+            model_type = model_info['model_type']
+            if model_type == "Линейная":
+                model = model_info['model']
+                X_pred = np.array(x_vals).reshape(1, -1)
+                if model_info.get('poly_features') is not None:
+                    poly = PolynomialFeatures(degree=2, include_bias=False)
+                    X_pred = poly.fit_transform(X_pred)
+                y_pred = model.predict(X_pred)[0]
+                out = f"Прогноз Y = {y_pred:.4f}\n(Доверительный интервал для множественной регрессии не рассчитывается)"
+            else:
+                out = "Прогноз для нелинейной множественной регрессии не поддерживается"
+        self.pred_output.delete("1.0", tk.END)
+        self.pred_output.insert(tk.END, out)
 
     # -------------------- Парная регрессия --------------------
     def perform_pair_regression(self, x_name, y_name, x_values, y_values):
@@ -179,72 +283,42 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
 
     # -------------------- Множественная регрессия --------------------
     def perform_multiple_regression(self, y_name, model_type):
-        """
-        Множественная регрессия с поддержкой разных типов модели.
-        Возвращает словарь с результатами, включая t-статистики и p-value
-        для свободного члена и каждого коэффициента, а также F-тест модели.
-        """
-        # Исходные данные
         X_raw = np.column_stack([self.x_values_dict[x_name] for x_name in self.x_names])
         y_raw = np.array(self.y_values_dict[y_name])
 
-        # Преобразование в зависимости от типа модели
         if model_type == "Линейная":
-            X = X_raw
-            y = y_raw
-            transform_y = False
-
+            X = X_raw; y = y_raw; transform_y = False
         elif model_type == "Степенная":
             mask = (y_raw > 0) & np.all(X_raw > 0, axis=1)
-            if not np.any(mask):
-                return None
-            X = np.log(X_raw[mask])
-            y = np.log(y_raw[mask])
-            transform_y = True
-
+            if not np.any(mask): return None
+            X = np.log(X_raw[mask]); y = np.log(y_raw[mask]); transform_y = True
         elif model_type == "Экспоненциальная":
             mask = y_raw > 0
-            if not np.any(mask):
-                return None
-            X = X_raw[mask]
-            y = np.log(y_raw[mask])
-            transform_y = True
-
+            if not np.any(mask): return None
+            X = X_raw[mask]; y = np.log(y_raw[mask]); transform_y = True
         elif model_type == "Полиномиальная":
-            from sklearn.preprocessing import PolynomialFeatures
             poly = PolynomialFeatures(degree=2, include_bias=False)
-            X = poly.fit_transform(X_raw)
-            y = y_raw
-            transform_y = False
-            # Формирование имён полиномиальных признаков
+            X = poly.fit_transform(X_raw); y = y_raw; transform_y = False
             poly_features = []
             for i, name in enumerate(self.x_names):
                 poly_features.append(name)
             for i in range(len(self.x_names)):
                 for j in range(i, len(self.x_names)):
-                    if i == j:
-                        poly_features.append(f"{self.x_names[i]}²")
-                    else:
-                        poly_features.append(f"{self.x_names[i]}·{self.x_names[j]}")
+                    if i == j: poly_features.append(f"{self.x_names[i]}²")
+                    else: poly_features.append(f"{self.x_names[i]}·{self.x_names[j]}")
             self._poly_features = poly_features
         else:
             return None
 
-        # Удаление строк с NaN
         mask_final = ~(np.isnan(y) | np.isnan(X).any(axis=1))
-        X_clean = X[mask_final]
-        y_clean = y[mask_final]
-
-        # Проверка достаточности данных
+        X_clean = X[mask_final]; y_clean = y[mask_final]
         if len(X_clean) < X_clean.shape[1] + 1:
             return None
 
-        # Обучение модели
         model = LinearRegression()
         model.fit(X_clean, y_clean)
         predictions = model.predict(X_clean)
 
-        # Обратное преобразование для метрик (если нужно)
         if transform_y:
             y_true_orig = np.exp(y_clean) if model_type == "Экспоненциальная" else np.exp(y_clean)
             pred_orig = np.exp(predictions)
@@ -256,7 +330,6 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
             r2 = r2_score(y_true_orig, pred_orig)
             corr = np.corrcoef(y_true_orig, pred_orig)[0, 1]
 
-        # Подготовка имён коэффициентов
         if model_type == "Полиномиальная":
             coef_names = self._poly_features
         else:
@@ -266,7 +339,7 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
         for i, name in enumerate(coef_names):
             coeff_dict[name] = model.coef_[i]
 
-        # Формирование уравнения (без изменений)
+        # Уравнение
         if model_type == "Линейная":
             eq_parts = [f"{model.intercept_:.4f}"]
             for i, name in enumerate(self.x_names):
@@ -289,56 +362,41 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
             eq_parts = [f"{model.intercept_:.4f}"]
             for i, name in enumerate(coef_names):
                 coef = model.coef_[i]
-                if abs(coef) < 1e-8:
-                    continue
+                if abs(coef) < 1e-8: continue
                 sign = "+" if coef >= 0 else "-"
                 eq_parts.append(f" {sign} {abs(coef):.4f} * {name}")
             equation = "Y = " + "".join(eq_parts)
 
         n = len(y_true_orig)
-        k = X_clean.shape[1]  # количество предикторов в модели
+        k = X_clean.shape[1]
         r2_adj = 1 - (1 - r2) * (n - 1) / (n - k - 1)
 
-        # --- Вычисление t-статистик и p-value для всех коэффициентов ---
-        # Добавляем столбец единиц для intercept
         X_design = np.column_stack([np.ones(n), X_clean])
         try:
             residuals = y_true_orig - pred_orig
-            mse = np.sum(residuals ** 2) / (n - k - 1)  # среднеквадратичная ошибка
-            # Ковариационная матрица коэффициентов
+            mse = np.sum(residuals ** 2) / (n - k - 1)
             cov_matrix = mse * np.linalg.inv(X_design.T @ X_design)
-            std_errors = np.sqrt(np.diag(cov_matrix))  # стандартные ошибки
-
-            # t-статистики
+            std_errors = np.sqrt(np.diag(cov_matrix))
             t_intercept = model.intercept_ / std_errors[0]
             t_stats = model.coef_ / std_errors[1:]
-
-            # p-value (двусторонние)
             p_intercept = 2 * (1 - t.cdf(np.abs(t_intercept), n - k - 1))
             p_values_coef = [2 * (1 - t.cdf(np.abs(t_stat), n - k - 1)) for t_stat in t_stats]
         except np.linalg.LinAlgError:
-            t_intercept = np.nan
-            t_stats = [np.nan] * k
-            p_intercept = None
-            p_values_coef = [None] * k
-            mse = np.nan
+            t_intercept = np.nan; t_stats = [np.nan]*k; p_intercept = None; p_values_coef = [None]*k; mse = np.nan
 
-        # --- F-статистика и p-value для модели ---
-        if n > k + 1 and mse is not None and mse > 0 and r2 < 1:
+        if n > k+1 and mse is not None and mse > 0 and r2 < 1:
             f_stat = (r2 / k) / ((1 - r2) / (n - k - 1))
             p_value_model = 1 - stats.f.cdf(f_stat, k, n - k - 1)
         else:
             f_stat = float('inf') if r2 == 1 else 0.0
             p_value_model = 0.0 if r2 == 1 else 1.0
 
-        # Упаковка p-value и t-статистик в словари
         p_vals = {}
         t_vals = {}
         for i, name in enumerate(coef_names):
             p_vals[name] = p_values_coef[i] if i < len(p_values_coef) else None
             t_vals[name] = t_stats[i] if i < len(t_stats) else None
 
-        # Результаты
         results = {
             'y_name': y_name,
             'x_names': self.x_names.copy(),
@@ -357,7 +415,9 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
             'f_statistic': f_stat,
             'p_value_model': p_value_model,
             'X_clean': X_clean.tolist(),
-            'y_clean': y_true_orig.tolist()
+            'y_clean': y_true_orig.tolist(),
+            'model': model,                       # для прогноза
+            'poly_features': self._poly_features if model_type == "Полиномиальная" else None
         }
         return results
 
@@ -380,14 +440,12 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
         canvas.get_tk_widget().pack(pady=15, padx=10, fill=tk.BOTH, expand=True)
 
     def create_scatter_plots_for_multiple(self, y_name, x_names, x_values_dict, y_values):
-        """Для каждого X строит парный график Y от X с линией тренда"""
         y = np.array(y_values)
         for x_name in x_names:
             x = np.array(x_values_dict[x_name])
             mask = ~(np.isnan(x) | np.isnan(y))
             x_clean, y_clean = x[mask], y[mask]
-            if len(x_clean) < 3:
-                continue
+            if len(x_clean) < 3: continue
             slope, intercept, r_value, p_value, std_err = stats.linregress(x_clean, y_clean)
             r_squared = r_value ** 2
             fig, ax = plt.subplots(figsize=(7, 5), facecolor='white')
@@ -407,39 +465,30 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
             canvas.get_tk_widget().pack(pady=10, padx=10, fill=tk.BOTH, expand=True)
 
     def _format_pvalue(self, p):
-        """Возвращает строку с p-value и звёздочками значимости"""
-        if p is None:
-            return "—"
-        if p < 0.001:
-            return f"{p:.4e} ***"
-        elif p < 0.01:
-            return f"{p:.4f} **"
-        elif p < 0.05:
-            return f"{p:.4f} *"
-        else:
-            return f"{p:.4f}"
+        if p is None: return "—"
+        if p < 0.001: return f"{p:.4e} ***"
+        elif p < 0.01: return f"{p:.4f} **"
+        elif p < 0.05: return f"{p:.4f} *"
+        else: return f"{p:.4f}"
 
     # -------------------- Основной анализ --------------------
     def perform_analysis(self):
         if len(self.organizations) < 3:
-            self.results_label.configure(
-                text="⚠️ Недостаточно данных для проведения анализа.\nТребуется минимум 3 организации с полными данными."
-            )
+            self.results_label.configure(text="⚠️ Недостаточно данных для проведения анализа.\nТребуется минимум 3 организации с полными данными.")
             return
 
         results_text = ""
-        results_text += f"{'=' * 80}\nКОРРЕЛЯЦИОННО-РЕГРЕССИОННЫЙ АНАЛИЗ\nГод: {self.year}\n"
+        results_text += f"{'='*80}\nКОРРЕЛЯЦИОННО-РЕГРЕССИОННЫЙ АНАЛИЗ\nГод: {self.year}\n"
 
         if self.is_pair:
             results_text += f"Тип анализа: ПАРНАЯ РЕГРЕССИЯ\nТип модели: {self.model_type}\n"
             results_text += f"Независимая переменная (Y): {self.y_names[0]}\nЗависимая переменная (X): {self.x_names[0]}\n"
-            results_text += f"{'=' * 80}\n\n"
+            results_text += f"{'='*80}\n\n"
             x_name, x_vals = self.x_names[0], self.x_values_dict[self.x_names[0]]
             for y_name in self.y_names:
                 reg = self.perform_pair_regression(x_name, y_name, x_vals, self.y_values_dict[y_name])
                 self.results[y_name] = reg
 
-                # --- Вычисление дополнительных статистик для парной регрессии ---
                 x_arr = np.array(reg['x'])
                 y_arr = np.array(reg['y'])
                 n = len(x_arr)
@@ -448,51 +497,25 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
                 r2 = reg['r_squared']
                 r = reg['correlation']
 
-                # Стандартные ошибки и t-статистики
+                # Статистики для линейной модели
                 if reg['model_type'] == "Линейная" and 'slope' in reg:
                     y_pred = reg['predictions']
                     residuals = y_arr - y_pred
-                    mse = np.sum(residuals ** 2) / (n - 2)
-                    se_slope = np.sqrt(mse / np.sum((x_arr - np.mean(x_arr)) ** 2))
-                    se_intercept = np.sqrt(mse * (1 / n + np.mean(x_arr) ** 2 / np.sum((x_arr - np.mean(x_arr)) ** 2)))
+                    mse = np.sum(residuals**2) / (n-2)
+                    se_slope = np.sqrt(mse / np.sum((x_arr - np.mean(x_arr))**2))
+                    se_intercept = np.sqrt(mse * (1/n + np.mean(x_arr)**2 / np.sum((x_arr - np.mean(x_arr))**2)))
                     t_slope = slope / se_slope
                     t_intercept = intercept / se_intercept
-                    p_slope = 2 * (1 - t.cdf(abs(t_slope), n - 2))
-                    p_intercept = 2 * (1 - t.cdf(abs(t_intercept), n - 2))
+                    p_slope = 2*(1 - t.cdf(abs(t_slope), n-2))
+                    p_intercept = 2*(1 - t.cdf(abs(t_intercept), n-2))
                 else:
-                    # Для нелинейных моделей (степенная, экспоненциальная, полиномиальная) — только p-value для наклона (если есть)
                     p_slope = reg.get('p_value', None)
                     p_intercept = None
                     t_slope = t_intercept = None
 
-                # --- Формирование отчёта ---
                 results_text += f"Уравнение регрессии: {reg['equation']}\n\n"
-
                 results_text += f"Коэффициент детерминации R² = {r2:.4f}\n"
                 results_text += f"Коэффициент корреляции r = {r:.4f}\n"
-                if reg.get('p_value') is not None or p_slope is not None:
-                    results_text += f"p-value (значимость модели) = {self._format_pvalue(reg.get('p_value', p_slope))}\n"
-                    results_text += "  (p-value < 0.05 — модель статистически значима)\n"
-                results_text += "\n"
-
-                # Коэффициенты с t-статистиками и p-value
-                results_text += "Оценки коэффициентов:\n"
-                if reg['model_type'] == "Линейная":
-                    results_text += f"  • Свободный член = {intercept:.4f}\n"
-                    if t_intercept is not None and p_intercept is not None:
-                        results_text += f"    t-статистика = {t_intercept:.4f}, p-value = {self._format_pvalue(p_intercept)}\n"
-                    results_text += f"  • Коэффициент при X = {slope:.4f}\n"
-                    if t_slope is not None and p_slope is not None:
-                        results_text += f"    t-статистика = {t_slope:.4f}, p-value = {self._format_pvalue(reg.get('p_value', p_slope))}\n"
-                else:
-                    # Для нелинейных моделей выводим только основные коэффициенты (без t-статистик)
-                    for k, v in reg.items():
-                        if k in ['a', 'b', 'c']:
-                            results_text += f"  • {k} = {v:.4f}\n"
-                    if reg.get('p_value') is not None:
-                        results_text += f"  • p-value для коэффициента при X = {self._format_pvalue(reg['p_value'])}\n"
-
-                # Интерпретация силы связи
                 corr_abs = abs(r)
                 if corr_abs >= 0.7:
                     strength = "Сильная"
@@ -506,22 +529,71 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
                 results_text += f"Характер связи: {strength} {direction} корреляция\n"
                 results_text += "  (|r| > 0.7 — сильная, 0.5–0.7 — средняя, 0.3–0.5 — слабая, < 0.3 — очень слабая; знак указывает направление)\n"
                 results_text += f"Доля объяснённой дисперсии: {r2 * 100:.1f}%\n"
+                if reg.get('p_value') is not None or p_slope is not None:
+                    results_text += f"p-value (значимость модели) = {self._format_pvalue(reg.get('p_value', p_slope))}\n"
+                    results_text += "  (p-value < 0.05 — модель статистически значима)\n"
+                results_text += "\n"
+
+                results_text += "Оценки коэффициентов:\n"
+                if reg['model_type'] == "Линейная":
+                    results_text += f"  • Свободный член = {intercept:.4f}\n"
+                    if t_intercept is not None and p_intercept is not None:
+                        results_text += f"    t-статистика = {t_intercept:.4f}, p-value = {self._format_pvalue(p_intercept)}\n"
+                    results_text += f"  • Коэффициент при X = {slope:.4f}\n"
+                    if t_slope is not None and p_slope is not None:
+                        results_text += f"    t-статистика = {t_slope:.4f}, p-value = {self._format_pvalue(reg.get('p_value', p_slope))}\n"
+                else:
+                    for k, v in reg.items():
+                        if k in ['a','b','c']:
+                            results_text += f"  • {k} = {v:.4f}\n"
+                    if reg.get('p_value') is not None:
+                        results_text += f"  • p-value для коэффициента при X = {self._format_pvalue(reg['p_value'])}\n"
 
                 results_text += "\nПояснение: p-value — это вероятность ошибочно отвергнуть гипотезу о том, что коэффициент равен нулю.\n"
-                results_text += "  *** p<0.001, ** p<0.01, * p<0.05. Чем меньше p-value, тем значимее влияние фактора.\n\n"
+                results_text += "  p<0.05. Чем меньше p-value, тем значимее влияние фактора.\n\n"
 
                 self.create_pair_plot(y_name, reg)
+
+                # Сохранение модели для прогноза
+                if reg['model_type'] == "Линейная":
+                    x_arr = np.array(reg['x'])
+                    y_arr = np.array(reg['y'])
+                    y_pred = np.array(reg['predictions'])
+                    residuals = y_arr - y_pred
+                    mse = np.sum(residuals**2) / (len(x_arr)-2)
+                    mean_x = np.mean(x_arr)
+                    ssx = np.sum((x_arr - mean_x)**2)
+                    self.regression_models[y_name] = {
+                        'model_type': 'Линейная',
+                        'slope': reg['slope'],
+                        'intercept': reg['intercept'],
+                        'n': len(x_arr),
+                        'mean_x': mean_x,
+                        'ssx': ssx,
+                        'mse': mse
+                    }
+                elif reg['model_type'] == "Степенная":
+                    self.regression_models[y_name] = {'model_type': 'Степенная', 'a': reg['a'], 'b': reg['b']}
+                elif reg['model_type'] == "Экспоненциальная":
+                    self.regression_models[y_name] = {'model_type': 'Экспоненциальная', 'a': reg['a'], 'b': reg['b']}
+                elif reg['model_type'] == "Полиномиальная":
+                    self.regression_models[y_name] = {'model_type': 'Полиномиальная', 'a': reg['a'], 'b': reg['b'], 'c': reg['c']}
 
         elif self.is_multiple:
             results_text += f"Тип анализа: МНОЖЕСТВЕННАЯ РЕГРЕССИЯ\nТип модели: {self.model_type}\n"
             results_text += f"Независимая переменная (Y): {self.y_names[0]}\nЗависимые переменные (X): {', '.join(self.x_names)}\n"
-            results_text += f"{'=' * 80}\n\n"
+            results_text += f"{'='*80}\n\n"
             for y_name in self.y_names:
                 reg = self.perform_multiple_regression(y_name, self.model_type)
                 if reg is None:
                     results_text += f"⚠️ Для Y = {y_name} недостаточно данных для множественной регрессии\n\n"
                     continue
                 self.results[y_name] = reg
+                self.regression_models[y_name] = {
+                    'model_type': reg['model_type'],
+                    'model': reg['model'],
+                    'poly_features': reg.get('poly_features')
+                }
 
                 results_text += f"Уравнение регрессии:\n{reg['equation']}\n\n"
                 results_text += f"Коэффициент детерминации R² = {reg['r_squared']:.4f}\n"
@@ -545,7 +617,7 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
                     t_text = f", t = {t_val:.4f}" if t_val is not None else ""
                     results_text += f"  • {x_name}: β = {coef:.4f}{t_text}, p-value = {p_text}{sig_mark}\n"
                 results_text += "\nПояснение: p-value — это вероятность ошибочно отвергнуть гипотезу о том, что коэффициент равен нулю.\n"
-                results_text += "  *** p<0.001, ** p<0.01, * p<0.05. Чем меньше p-value, тем значимее влияние фактора.\n\n"
+                results_text += "  p<0.05. Чем меньше p-value, тем значимее влияние фактора.\n\n"
 
                 # Графики
                 self.create_multiple_diagnostic_plot(reg)
