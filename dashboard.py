@@ -49,6 +49,9 @@ class DashboardWindow(ctk.CTkToplevel):
         self.graphs = []
         self.current_graph_index = 0
 
+        # Встроенные холсты matplotlib (для очистки при закрытии)
+        self._canvases = []
+
         # Настройка сетки
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(2, weight=1)
@@ -142,7 +145,7 @@ class DashboardWindow(ctk.CTkToplevel):
         # Выбор интервала (количество групп)
         ctk.CTkLabel(
             selector_frame,
-            text="Интервал:",
+            text="Количество групп:",
             font=ctk.CTkFont(size=12, weight="bold"),
             text_color="#333333"
         ).pack(side="left", padx=(0, 5))
@@ -617,7 +620,7 @@ class DashboardWindow(ctk.CTkToplevel):
             ax.grid(True, alpha=0.3, color='#cccccc')
 
             # Добавляем цветовую шкалу
-            cbar = plt.colorbar(scatter, ax=ax, shrink=0.8)
+            cbar = fig.colorbar(scatter, ax=ax, shrink=0.8)
             cbar.ax.yaxis.set_tick_params(color='#333333')
             cbar.outline.set_edgecolor('#333333')
 
@@ -666,7 +669,7 @@ class DashboardWindow(ctk.CTkToplevel):
 
                     # Настраиваем отступы: оставляем больше места слева для длинных названий в легенде?
                     # Но заголовок теперь привязан к фигуре, поэтому его не обрежет.
-                    plt.subplots_adjust(left=0.05, right=0.78, top=0.90, bottom=0.08)
+                    fig.subplots_adjust(left=0.05, right=0.78, top=0.90, bottom=0.08)
 
         fig.tight_layout()
 
@@ -674,6 +677,7 @@ class DashboardWindow(ctk.CTkToplevel):
         canvas = FigureCanvasTkAgg(fig, parent_frame)
         canvas.draw()
         canvas.get_tk_widget().pack(fill="both", expand=True, padx=5, pady=5)
+        self._canvases.append(canvas)
 
     def remove_graph(self, graph_id):
         """Удаляет график по ID"""
@@ -733,6 +737,25 @@ class DashboardWindow(ctk.CTkToplevel):
 
     def close_window(self):
         """Закрывает окно"""
+        # Закрываем все активные уведомления (чтобы их отложенные
+        # after-колбэки не срабатывали после уничтожения окна)
+        for notif in self.active_notifications:
+            try:
+                notif.destroy()
+            except Exception:
+                pass
+        self.active_notifications.clear()
+
+        # Освобождаем встроенные холсты matplotlib и закрываем их фигуры
+        for canvas in self._canvases:
+            try:
+                fig = canvas.figure
+                canvas.get_tk_widget().destroy()
+                plt.close(fig)
+            except Exception:
+                pass
+        self._canvases.clear()
+
         self.grab_release()
         self.destroy()
 

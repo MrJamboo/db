@@ -3,6 +3,7 @@ from tkinter import ttk
 import customtkinter as ctk
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from scipy import stats
 from scipy.stats import t
@@ -37,8 +38,28 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
         self.results = {}
         self.regression_models = {}   # для прогноза
 
+        # Встроенные холсты matplotlib (для очистки при закрытии)
+        self._canvases = []
+        self.protocol("WM_DELETE_WINDOW", self.close_window)
+
         self.create_widgets()
         self.perform_analysis()
+
+    def close_window(self):
+        """Корректно освобождает встроенные холсты matplotlib и закрывает окно."""
+        for canvas in self._canvases:
+            try:
+                fig = canvas.figure
+                canvas.get_tk_widget().destroy()
+                plt.close(fig)
+            except Exception:
+                pass
+        self._canvases.clear()
+        try:
+            self.grab_release()
+        except Exception:
+            pass
+        self.destroy()
 
     # -------------------- Интерфейс --------------------
     def create_widgets(self):
@@ -261,7 +282,8 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
         return results
 
     def create_pair_plot(self, y_name, results):
-        fig, ax = plt.subplots(figsize=(8, 6), facecolor='white')
+        fig = Figure(figsize=(8, 6), facecolor='white')
+        ax = fig.add_subplot(111)
         ax.set_facecolor('white')
         x = np.array(results['x'])
         y = np.array(results['y'])
@@ -276,10 +298,11 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
                      fontsize=14, fontweight='bold', pad=15)
         ax.grid(True, alpha=0.3, linestyle='--')
         ax.legend(loc='best', fontsize=10)
-        plt.tight_layout()
+        fig.tight_layout()
         canvas = FigureCanvasTkAgg(fig, self.plots_container)
         canvas.draw()
         canvas.get_tk_widget().pack(pady=10, padx=10, fill=tk.BOTH, expand=True)
+        self._canvases.append(canvas)
 
     # -------------------- Множественная регрессия --------------------
     def perform_multiple_regression(self, y_name, model_type):
@@ -422,7 +445,8 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
         return results
 
     def create_multiple_diagnostic_plot(self, reg_res):
-        fig, ax = plt.subplots(figsize=(8, 6), facecolor='white')
+        fig = Figure(figsize=(8, 6), facecolor='white')
+        ax = fig.add_subplot(111)
         ax.set_facecolor('white')
         y_true = np.array(reg_res['y_clean'])
         y_pred = np.array(reg_res['predictions'])
@@ -434,10 +458,11 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
         ax.set_ylabel('Предсказанные значения Y', fontsize=12, fontweight='bold')
         ax.set_title(f'Фактические vs Предсказанные\nR² = {reg_res["r_squared"]:.4f}', fontsize=12, fontweight='bold')
         ax.grid(True, alpha=0.3)
-        plt.tight_layout()
+        fig.tight_layout()
         canvas = FigureCanvasTkAgg(fig, self.plots_container)
         canvas.draw()
         canvas.get_tk_widget().pack(pady=15, padx=10, fill=tk.BOTH, expand=True)
+        self._canvases.append(canvas)
 
     def create_scatter_plots_for_multiple(self, y_name, x_names, x_values_dict, y_values):
         y = np.array(y_values)
@@ -448,7 +473,8 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
             if len(x_clean) < 3: continue
             slope, intercept, r_value, p_value, std_err = stats.linregress(x_clean, y_clean)
             r_squared = r_value ** 2
-            fig, ax = plt.subplots(figsize=(7, 5), facecolor='white')
+            fig = Figure(figsize=(7, 5), facecolor='white')
+            ax = fig.add_subplot(111)
             ax.set_facecolor('white')
             ax.scatter(x_clean, y_clean, color='#4CAF50', s=60, alpha=0.7, label='Данные')
             x_sorted = np.sort(x_clean)
@@ -459,10 +485,11 @@ class CorrelationAnalysisWindow(ctk.CTkToplevel):
             ax.set_title(f'Зависимость {y_name} от {x_name}', fontsize=12, fontweight='bold')
             ax.grid(True, alpha=0.3)
             ax.legend(fontsize=9)
-            plt.tight_layout()
+            fig.tight_layout()
             canvas = FigureCanvasTkAgg(fig, self.plots_container)
             canvas.draw()
             canvas.get_tk_widget().pack(pady=10, padx=10, fill=tk.BOTH, expand=True)
+            self._canvases.append(canvas)
 
     def _format_pvalue(self, p):
         if p is None: return "—"
