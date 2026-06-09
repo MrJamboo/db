@@ -164,6 +164,9 @@ class App(ctk.CTk):
                                                                                       selection=self.tree.selection()))
         self.export_selected_btn.grid(row=7, column=1, padx=(0, 15), pady=(30, 0), sticky='e')
 
+        self.import_btn = ctk.CTkButton(self.window_1, text='Импорт данных', anchor=tk.W, command=self.open_import_data)
+        self.import_btn.grid(row=8, column=0, padx=(15, 0), pady=(30, 0), sticky='w')
+
     def delete_data(self):
         pass
 
@@ -783,6 +786,14 @@ class App(ctk.CTk):
             OPENED_TOPLEVEL_WINDOW['Добавить'] = self.toplevel_window  # заносим новое окно в словарь
         else:
             self.toplevel_window = OPENED_TOPLEVEL_WINDOW['Добавить']  # если окно существует, фокусируемся на него
+            self.toplevel_window.focus()
+
+    def open_import_data(self):
+        if 'Импорт' not in OPENED_TOPLEVEL_WINDOW:  # проверка, открыто ли окно, если нет, то открываем
+            self.toplevel_window = ImportData()
+            OPENED_TOPLEVEL_WINDOW['Импорт'] = self.toplevel_window  # заносим новое окно в словарь
+        else:
+            self.toplevel_window = OPENED_TOPLEVEL_WINDOW['Импорт']  # если окно существует, фокусируемся на него
             self.toplevel_window.focus()
 
     def open_edit_data(self):
@@ -2517,6 +2528,407 @@ class FindData(ctk.CTkToplevel):
         self.transient(app)
 
 
+class ImportData(ctk.CTkToplevel):
+    # Соответствие английских названий столбцов полям таблиц cow / milk.
+    # Ключ — имя столбца в Excel, значение — (таблица, поле в БД)
+    COW_FIELDS = {
+        'srednegodovoe_pogolovie': 'srednegodovoe_pogolovie',
+        'zatrati_na_molochnoe_stado': 'zatrati_na_molochnoe_stado',
+        'priplod': 'priplod',
+    }
+    MILK_FIELDS = {
+        'proizvedeno_moloka': 'proizvedeno_moloka',
+        'proizvodstvennaya_sebestoimost_moloka': 'proizvodstvennaya_sebestoimost_moloka',
+        'realizovano_moloka': 'realizovano_moloka',
+        'polnaya_sebestoimost_realizovanogo_moloka': 'polnaya_sebestoimost_realizovanogo_moloka',
+        'virychka_ot_realizacii_moloka': 'virychka_ot_realizacii_moloka',
+        'gosudarstvennaya_podderska_molochnoy_otrasli': 'gosudarstvennaya_podderska_molochnoy_otrasli',
+    }
+    # Обязательные столбцы, которые должны присутствовать в файле
+    REQUIRED_COLUMNS = ('id_organization', 'srednegodovoe_pogolovie', 'zatrati_na_molochnoe_stado',
+                        'priplod', 'proizvedeno_moloka', 'proizvodstvennaya_sebestoimost_moloka',
+                        'realizovano_moloka', 'polnaya_sebestoimost_realizovanogo_moloka',
+                        'virychka_ot_realizacii_moloka')
+
+    def __init__(self):
+        super().__init__()
+        self.title('Импорт данных')
+        window_width = 420
+        window_height = 320
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
+        self.resizable(False, False)
+        self.transient(app)
+        self.app = app
+        self.db = db
+        self.file_path = None
+        self.protocol("WM_DELETE_WINDOW", self.on_closing)  # при закрытии окна вызываем функцию
+        self.init_main()
+
+    def on_closing(self):  # удаляем окно из словаря с открытыми окнами
+        try:
+            del OPENED_TOPLEVEL_WINDOW['Импорт']
+        except KeyError:
+            pass
+        self.destroy()
+
+    def init_main(self):
+        self.label = ctk.CTkLabel(self, text='Импорт данных по молоку и коровам из Excel',
+                                  anchor=tk.CENTER, font=('Arial', 16), wraplength=380)
+        self.label.grid(row=0, column=0, columnspan=2, padx=20, pady=(20, 5), sticky='ew')
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_columnconfigure(1, weight=1)
+
+        self.info_label = ctk.CTkLabel(
+            self,
+            text='Данные добавляются за указанный год. Организации, указанные в файле,\n'
+                 'должны быть заранее добавлены в таблицу "Организации" за этот же год.',
+            anchor=tk.CENTER, font=('Arial', 12), wraplength=380, text_color='#555555')
+        self.info_label.grid(row=1, column=0, columnspan=2, padx=20, pady=(0, 10), sticky='ew')
+
+        self.year_label = ctk.CTkLabel(self, text='Год', anchor=tk.CENTER, font=('Arial', 14))
+        self.year_label.grid(row=2, column=0, padx=(20, 0), pady=(5, 0), sticky='e')
+
+        self.year_entry = ctk.CTkEntry(self, width=90, justify='center')
+        self.year_entry.grid(row=2, column=1, padx=(10, 20), pady=(5, 0), sticky='w')
+
+        self.example_btn = ctk.CTkButton(self, text='Показать пример', anchor=tk.CENTER,
+                                         command=self.open_example)
+        self.example_btn.grid(row=3, column=0, columnspan=2, padx=20, pady=(20, 5))
+
+        self.choose_btn = ctk.CTkButton(self, text='Выбрать файл Excel', anchor=tk.CENTER,
+                                        command=self.choose_file)
+        self.choose_btn.grid(row=4, column=0, columnspan=2, padx=20, pady=(5, 5))
+
+        self.file_label = ctk.CTkLabel(self, text='Файл не выбран', anchor=tk.CENTER,
+                                       font=('Arial', 12), wraplength=380, text_color='#777777')
+        self.file_label.grid(row=5, column=0, columnspan=2, padx=20, pady=(0, 5), sticky='ew')
+
+        self.import_btn = ctk.CTkButton(self, text='Импортировать', anchor=tk.CENTER,
+                                        command=self.start_import, state=tk.DISABLED)
+        self.import_btn.grid(row=6, column=0, columnspan=2, padx=20, pady=(5, 15))
+
+    def open_example(self):
+        if 'ПримерИмпорта' not in OPENED_TOPLEVEL_WINDOW:
+            OPENED_TOPLEVEL_WINDOW['ПримерИмпорта'] = ImportExample()
+        else:
+            OPENED_TOPLEVEL_WINDOW['ПримерИмпорта'].focus()
+
+    def choose_file(self):
+        file_path = filedialog.askopenfilename(
+            filetypes=[("Книга Excel", "*.xlsx"), ("All files", "*.*")])
+        if not file_path:
+            return
+        self.file_path = file_path
+        self.file_label.configure(text=os.path.basename(file_path))
+        self.import_btn.configure(state=tk.NORMAL)
+        # Пытаемся определить год по имени файла (например, 2024.xlsx)
+        if not self.year_entry.get().strip():
+            name = os.path.splitext(os.path.basename(file_path))[0]
+            digits = ''.join(ch for ch in name if ch.isdigit())
+            if len(digits) == 4:
+                self.year_entry.insert(0, digits)
+
+    @staticmethod
+    def _to_number(value):
+        # Преобразует значение ячейки в число. Поддерживает запятую как разделитель.
+        if value is None or (isinstance(value, str) and value.strip() == ''):
+            raise ValueError('пустое значение')
+        if isinstance(value, (int, float)):
+            return float(value)
+        text = str(value).strip().replace(' ', '').replace('\xa0', '').replace(',', '.')
+        return float(text)
+
+    def start_import(self):
+        # 1. Проверяем год
+        year_text = self.year_entry.get().strip()
+        if not year_text.isdigit() or len(year_text) != 4:
+            raise Error('Укажите корректный год (4 цифры)')
+        year = int(year_text)
+
+        # 2. Открываем файл
+        try:
+            wb = load_workbook(filename=self.file_path, read_only=True, data_only=True)
+        except FileNotFoundError:
+            raise Error('Файл не найден')
+        except PermissionError:
+            raise Error('Закройте файл в Excel и повторите')
+        except Exception:
+            raise Error('Не удалось открыть файл. Убедитесь, что это файл .xlsx')
+
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        wb.close()
+        if not rows:
+            raise Error('Файл пустой')
+
+        # 3. Ищем строку с английскими названиями столбцов (заголовок)
+        header_idx = None
+        for i, row in enumerate(rows):
+            cells = [str(c).strip() if c is not None else '' for c in row]
+            if 'id_organization' in cells:
+                header_idx = i
+                header = cells
+                break
+        if header_idx is None:
+            raise Error('Не найдена строка заголовков.\nПервый столбец должен называться '
+                        '"id_organization". Нажмите "Показать пример"')
+
+        # 4. Проверяем наличие обязательных столбцов
+        col_index = {name: idx for idx, name in enumerate(header) if name}
+        missing = [c for c in self.REQUIRED_COLUMNS if c not in col_index]
+        if missing:
+            raise Error('В файле отсутствуют обязательные столбцы:\n' + ', '.join(missing))
+
+        data_rows = rows[header_idx + 1:]
+        if not any(any(c is not None for c in r) for r in data_rows):
+            raise Error('В файле нет данных для импорта')
+
+        # 5. Обрабатываем строки
+        inserted = 0
+        errors = []
+        skipped = 0
+        for n, row in enumerate(data_rows, start=header_idx + 2):
+            # пропускаем полностью пустые строки
+            if not any(c is not None and str(c).strip() != '' for c in row):
+                continue
+
+            org_name = row[col_index['id_organization']]
+            if org_name is None or str(org_name).strip() == '':
+                errors.append(f'Строка {n}: не указана организация')
+                continue
+            org_name = str(org_name).strip()
+
+            # Находим id организации за выбранный год
+            self.db.c.execute(
+                '''SELECT id FROM organization WHERE nazvanie = ? AND god = ?''',
+                (org_name, year))
+            found = self.db.c.fetchall()
+            if not found:
+                errors.append(f'Строка {n}: организация "{org_name}" не найдена за {year} год')
+                continue
+            org_id = found[0][0]
+
+            # Проверяем, что данных за этот год для организации ещё нет
+            self.db.c.execute('''SELECT 1 FROM cow WHERE id_organization = ? AND god = ?''',
+                              (org_id, year))
+            if self.db.c.fetchone() is not None:
+                errors.append(f'Строка {n}: данные для "{org_name}" за {year} год уже существуют')
+                skipped += 1
+                continue
+
+            # Преобразуем числовые поля
+            try:
+                cow_values = {}
+                for col, field in self.COW_FIELDS.items():
+                    cow_values[field] = self._to_number(row[col_index[col]])
+                milk_values = {}
+                for col, field in self.MILK_FIELDS.items():
+                    if col in col_index:
+                        raw = row[col_index[col]]
+                        # государственная поддержка — необязательный столбец
+                        if col == 'gosudarstvennaya_podderska_molochnoy_otrasli' and \
+                                (raw is None or str(raw).strip() == ''):
+                            milk_values[field] = 0.0
+                        else:
+                            milk_values[field] = self._to_number(raw)
+                    else:
+                        milk_values[field] = 0.0
+            except ValueError:
+                errors.append(f'Строка {n} ("{org_name}"): некорректное числовое значение')
+                continue
+
+            # Вставляем данные
+            try:
+                self.db.c.execute(
+                    '''INSERT INTO cow(god, srednegodovoe_pogolovie, zatrati_na_molochnoe_stado,
+                                       priplod, id_organization) VALUES (?, ?, ?, ?, ?)''',
+                    (year, cow_values['srednegodovoe_pogolovie'],
+                     cow_values['zatrati_na_molochnoe_stado'], cow_values['priplod'], org_id))
+                self.db.c.execute(
+                    '''INSERT INTO milk(god, proizvedeno_moloka, proizvodstvennaya_sebestoimost_moloka,
+                                        realizovano_moloka, polnaya_sebestoimost_realizovanogo_moloka,
+                                        virychka_ot_realizacii_moloka,
+                                        gosudarstvennaya_podderska_molochnoy_otrasli, id_organization)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
+                    (year, milk_values['proizvedeno_moloka'],
+                     milk_values['proizvodstvennaya_sebestoimost_moloka'],
+                     milk_values['realizovano_moloka'],
+                     milk_values['polnaya_sebestoimost_realizovanogo_moloka'],
+                     milk_values['virychka_ot_realizacii_moloka'],
+                     milk_values['gosudarstvennaya_podderska_molochnoy_otrasli'], org_id))
+                inserted += 1
+            except (sqlite3.OperationalError, sqlite3.IntegrityError):
+                self.db.conn.rollback()
+                errors.append(f'Строка {n} ("{org_name}"): ошибка записи в базу данных')
+                continue
+
+        self.db.conn.commit()
+        self.app.refresh_years()
+
+        ImportResult(inserted, skipped, errors)
+
+    @staticmethod
+    def export_template():
+        # Создаёт и сохраняет шаблон Excel для импорта
+        try:
+            file_path = filedialog.asksaveasfilename(
+                defaultextension=".xlsx",
+                filetypes=[("Книга Excel", "*.xlsx"), ("All files", "*.*")],
+                initialfile='Шаблон импорта')
+            if not file_path:
+                return
+            wb = Workbook()
+            ws = wb.active
+            ws.title = 'Импорт'
+            human = ['Организация', 'Средне-годовое поголовье (гол.)',
+                     'Затраты на молочное стадо (тыс. руб.)', 'Приплод (гол.)',
+                     'Произведено молока (ц)', 'Производственная себестоимость молока (тыс. руб.)',
+                     'Реализовано молока (ц)', 'Полная себестоимость реализованного молока (тыс. руб.)',
+                     'Выручка от реализации молока (тыс. руб.)',
+                     'Государственная поддержка (тыс. руб.)']
+            keys = ['id_organization', 'srednegodovoe_pogolovie', 'zatrati_na_molochnoe_stado',
+                    'priplod', 'proizvedeno_moloka', 'proizvodstvennaya_sebestoimost_moloka',
+                    'realizovano_moloka', 'polnaya_sebestoimost_realizovanogo_moloka',
+                    'virychka_ot_realizacii_moloka', 'gosudarstvennaya_podderska_molochnoy_otrasli']
+            ws.append(human)
+            ws.append(keys)
+            ws.append(['ООО "Пример"', 1000, 250000, 1200, 100000, 220000, 95000, 210000, 320000, 40000])
+            for i in range(1, len(keys) + 1):
+                ws.column_dimensions[chr(64 + i)].width = 30
+            wb.save(file_path)
+            os.startfile(file_path)
+        except PermissionError:
+            raise Error('Необходимо закрыть табличный редактор')
+
+
+class ImportExample(ctk.CTkToplevel):
+    def __init__(self):
+        super().__init__()
+        self.title('Пример данных для импорта')
+        window_width = 760
+        window_height = 470
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
+        self.resizable(False, False)
+        self.transient(app)
+        self.protocol("WM_DELETE_WINDOW", self.on_closing)
+        self.init_main()
+
+    def on_closing(self):
+        try:
+            del OPENED_TOPLEVEL_WINDOW['ПримерИмпорта']
+        except KeyError:
+            pass
+        self.destroy()
+
+    def init_main(self):
+        title = ctk.CTkLabel(self, text='Как должен выглядеть файл Excel для импорта',
+                             font=('Arial', 16), anchor=tk.CENTER)
+        title.grid(row=0, column=0, padx=20, pady=(15, 5), sticky='ew')
+        self.grid_columnconfigure(0, weight=1)
+
+        info = ctk.CTkTextbox(self, width=720, height=150, wrap='word', font=('Arial', 13))
+        info.grid(row=1, column=0, padx=20, pady=(0, 10), sticky='ew')
+        info.insert('0.0',
+            'Правила оформления файла:\n\n'
+            '1. Год, за который добавляются данные, указывается в окне импорта (по умолчанию '
+            'определяется по имени файла, например 2024.xlsx → 2024).\n'
+            '2. Первая строка — это понятные человеку заголовки (любой текст), вторая строка — '
+            'технические названия столбцов на латинице (см. таблицу ниже). Импорт ориентируется '
+            'именно на строку с названием "id_organization".\n'
+            '3. Каждая последующая строка — данные одной организации за указанный год.\n'
+            '4. Организация в столбце "id_organization" указывается по наименованию и должна быть '
+            'заранее добавлена в таблицу "Организации" за этот же год.\n'
+            '5. Числовые поля могут содержать дробную часть (разделитель — точка или запятая).\n'
+            '6. Столбец "gosudarstvennaya_podderska_molochnoy_otrasli" необязателен — если его нет '
+            'или он пуст, значение принимается равным 0.')
+        info.configure(state=tk.DISABLED)
+
+        # Таблица-пример
+        columns = ('col', 'desc', 'example')
+        tree = ttk.Treeview(self, columns=columns, height=9, show='headings')
+        tree.heading('col', text='Название столбца (2-я строка)')
+        tree.heading('desc', text='Что содержит')
+        tree.heading('example', text='Пример')
+        tree.column('col', width=320, anchor=tk.W)
+        tree.column('desc', width=300, anchor=tk.W)
+        tree.column('example', width=100, anchor=tk.CENTER)
+        tree.tag_configure('odd', background='#ededed')
+        tree.tag_configure('even', background='white')
+
+        example_rows = [
+            ('id_organization', 'Наименование организации', 'ООО "Мана"'),
+            ('srednegodovoe_pogolovie', 'Средне-годовое поголовье (гол.)', '1181'),
+            ('zatrati_na_molochnoe_stado', 'Затраты на молочное стадо (тыс. руб.)', '454314'),
+            ('priplod', 'Приплод (гол.)', '1585'),
+            ('proizvedeno_moloka', 'Произведено молока (ц)', '128364.2'),
+            ('proizvodstvennaya_sebestoimost_moloka', 'Производств. себестоимость молока (тыс. руб.)', '408883'),
+            ('realizovano_moloka', 'Реализовано молока (ц)', '123714.2'),
+            ('polnaya_sebestoimost_realizovanogo_moloka', 'Полная себестоимость реализ. молока (тыс. руб.)', '394085'),
+            ('virychka_ot_realizacii_moloka', 'Выручка от реализации молока (тыс. руб.)', '459457'),
+            ('gosudarstvennaya_podderska_molochnoy_otrasli', 'Гос. поддержка отрасли (тыс. руб.), необязательно', '40000'),
+        ]
+        for i, r in enumerate(example_rows):
+            tree.insert('', tk.END, values=r, tags=('even' if i % 2 else 'odd',))
+        tree.grid(row=2, column=0, padx=20, pady=(0, 10), sticky='ew')
+
+        template_btn = ctk.CTkButton(self, text='Сохранить шаблон Excel', anchor=tk.CENTER,
+                                     command=ImportData.export_template)
+        template_btn.grid(row=3, column=0, padx=20, pady=(0, 15))
+
+
+class ImportResult(ctk.CTkToplevel):
+    def __init__(self, inserted, skipped, errors):
+        super().__init__()
+        self.title('Результат импорта')
+        window_width = 460
+        window_height = 360
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        center_x = int(screen_width / 2 - window_width / 2)
+        center_y = int(screen_height / 2 - window_height / 2)
+        self.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
+        self.resizable(False, False)
+        self.transient(app)
+        self.grab_set()
+        self.init_main(inserted, skipped, errors)
+
+    def init_main(self, inserted, skipped, errors):
+        if errors:
+            head = f'Импорт завершён с замечаниями'
+        else:
+            head = 'Импорт успешно завершён'
+        title = ctk.CTkLabel(self, text=head, font=('Arial', 16), anchor=tk.CENTER)
+        title.grid(row=0, column=0, padx=20, pady=(15, 5), sticky='ew')
+        self.grid_columnconfigure(0, weight=1)
+
+        summary = ctk.CTkLabel(
+            self,
+            text=f'Добавлено организаций: {inserted}\n'
+                 f'Пропущено (уже существуют): {skipped}\n'
+                 f'Ошибок: {len(errors)}',
+            font=('Arial', 14), anchor=tk.CENTER)
+        summary.grid(row=1, column=0, padx=20, pady=(0, 10), sticky='ew')
+
+        box = ctk.CTkTextbox(self, width=420, height=200, wrap='word', font=('Arial', 12))
+        box.grid(row=2, column=0, padx=20, pady=(0, 10), sticky='ew')
+        if errors:
+            box.insert('0.0', 'Подробности:\n\n' + '\n'.join(errors))
+        else:
+            box.insert('0.0', 'Все строки успешно добавлены в базу данных.')
+        box.configure(state=tk.DISABLED)
+
+        close_btn = ctk.CTkButton(self, text='Закрыть', anchor=tk.CENTER, command=self.destroy)
+        close_btn.grid(row=3, column=0, padx=20, pady=(0, 15))
+
+
 class Agree(ctk.CTkToplevel):
     def __init__(self, callback, table=None, table_row_values=None):
         super().__init__()
@@ -3027,4 +3439,3 @@ if __name__ == "__main__":
     style.configure("GTreeview.Treeview", rowheight=40)
     #root.mainloop()
     app.mainloop()
-
