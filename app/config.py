@@ -3,11 +3,39 @@
 from __future__ import annotations
 
 import os
+import shutil
+import sys
 from pathlib import Path
 
+IS_FROZEN = bool(getattr(sys, "frozen", False))
 BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = BASE_DIR / "db.db"
-BACKGROUND_IMAGE_PATH = BASE_DIR / "background_image.png"
+RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR)).resolve() if IS_FROZEN else BASE_DIR
+APP_DATA_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else BASE_DIR
+
+BUNDLED_DB_PATH = RESOURCE_DIR / "db.db"
+DB_PATH = APP_DATA_DIR / "db.db"
+STATIC_DIR = RESOURCE_DIR / "app" / "web" / "static"
+
+
+def ensure_runtime_db(
+    target_path: Path | None = None,
+    seed_path: Path | None = None,
+) -> Path:
+    """Гарантирует наличие рабочей БД рядом с приложением (при первом запуске .exe копирует эталонную БД)."""
+    target = Path(target_path) if target_path is not None else DB_PATH
+    if target.exists():
+        return target
+
+    seed = Path(seed_path) if seed_path is not None else BUNDLED_DB_PATH
+    if seed.exists() and seed.resolve() != target.resolve():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(seed, target)
+        return target
+
+    raise FileNotFoundError(
+        f"Файл базы данных не найден: {target}. Поместите db.db рядом с приложением."
+    )
+
 
 def _load_dotenv(env_path: Path) -> None:
     """Загружает переменные окружения из локального файла .env (если он существует)."""
@@ -27,7 +55,7 @@ def _load_dotenv(env_path: Path) -> None:
         pass
 
 
-_load_dotenv(BASE_DIR / ".env")
+_load_dotenv(APP_DATA_DIR / ".env")
 
 # Настройки Mistral AI (задаются через .env или переменную окружения MISTRAL_API_KEY)
 MISTRAL_API_KEY = os.environ.get("MISTRAL_API_KEY", "")
@@ -38,7 +66,7 @@ def get_mistral_api_key() -> str:
     """Возвращает API-ключ Mistral AI из окружения (при необходимости перечитывая .env)."""
     key = os.environ.get("MISTRAL_API_KEY", "").strip()
     if not key:
-        _load_dotenv(BASE_DIR / ".env")
+        _load_dotenv(APP_DATA_DIR / ".env")
         key = os.environ.get("MISTRAL_API_KEY", "").strip()
     return key
 
@@ -243,20 +271,6 @@ DIRECT_INDICATOR_MAPPING: dict[str, tuple[str, str]] = {
     "Государственная поддержка молочной отрасли (тыс. руб.)": ("milk", "gosudarstvennaya_podderska_molochnoy_otrasli"),
     "Площадь сельскохозяйственных угодий, га": ("organization", "ploshad_selskoxozyastvennih_ugodiy"),
     "Площадь сельскохозяйственных угодий (га)": ("organization", "ploshad_selskoxozyastvennih_ugodiy"),
-}
-
-# Настройки обнаружения аномалий при просмотре таблиц: table_display -> (db_col, label, threshold_pct)
-ANOMALY_RULES: dict[str, tuple[str, str, float]] = {
-    "Данные по молоку": (
-        "proizvodstvennaya_sebestoimost_moloka",
-        "производственная себестоимость молока - всего (тыс. руб.)",
-        30.0,
-    ),
-    "Данные по коровам": (
-        "srednegodovoe_pogolovie",
-        "Средне-годовое поголовье (гол.)",
-        30.0,
-    ),
 }
 
 # Импорт данных из Excel

@@ -10,4 +10,7 @@ venv/
 !template*.xlsx
 .env
 frontend/node_modules/
-
+build/
+dist/
+*.spec
+.venv-build/

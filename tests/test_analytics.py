@@ -107,10 +107,68 @@ def test_correlation_dataset_uses_correct_year_org_ids(analytics: AnalyticsServi
     assert len(ds.x_values_dict[METRIC_HERD_PER_100HA]) == 57
 
 
-def test_detect_anomalies(analytics: AnalyticsService) -> None:
-    cols, rows = analytics.db.fetch_table_rows("Данные по коровам", year=2022, resolve_fk=True)
-    report = analytics.detect_anomalies(rows, cols, "Данные по коровам")
-    assert report is not None
-    assert 1 <= len(report.items) <= 3
-    assert report.items[0].deviation_pct >= report.items[-1].deviation_pct
-    assert "Обнаружены аномалии" in report.format_message()
+def test_detect_table_anomalies_and_scale_invariance(
+    analytics: AnalyticsService, tmp_path
+) -> None:
+    import shutil
+
+    # 1. Реальные данные 2022 по молоку: логические проверки (нулевая реализация) + IQR удельных показателей
+    milk_report = analytics.detect_table_anomalies("milk", 2022)
+    assert milk_report is not None
+    assert "IQR" in milk_report.method
+    assert any(item.kind == "logic" and item.metric_name == "Нулевая реализация" for item in milk_report.items)
+    assert any(item.kind == "iqr" for item in milk_report.items)
+    assert "Контроль качества данных" in milk_report.format_message()
+
+    # 2. Инвариантность к масштабу хозяйства на временной копии БД
+    db_copy = tmp_path / "anomaly_scale.db"
+    shutil.copy2(DB_PATH, db_copy)
+    with Database(db_copy) as db:
+        svc = AnalyticsService(db)
+        # Находим хозяйство, которого нет среди выбросов по таблице cow в 2022 году
+        cow_before = svc.detect_table_anomalies("cow", 2022)
+        flagged_orgs = {item.organization for item in (cow_before.items if cow_before else [])}
+        row = db.conn.execute(
+            """
+            SELECT c.rowid, o.nazvanie, c.srednegodovoe_pogolovie, c.zatrati_na_molochnoe_stado, c.priplod
+            FROM cow c JOIN organization o ON o.id = c.id_organization
+            WHERE c.god = 2022 AND c.srednegodovoe_pogolovie > 0 AND c.priplod > 0
+            """
+        ).fetchall()
+        normal_row = next(r for r in row if r[1] not in flagged_orgs)
+
+        # Масштабируем стадо, затраты и приплод в 10 раз — удельные показатели не меняются
+        db.conn.execute(
+            """
+            UPDATE cow
+            SET srednegodovoe_pogolovie = srednegodovoe_pogolovie * 10,
+                zatrati_na_molochnoe_stado = zatrati_na_molochnoe_stado * 10,
+                priplod = priplod * 10
+            WHERE rowid = ?
+            """,
+            (normal_row[0],),
+        )
+        db.conn.commit()
+
+        cow_after = svc.detect_table_anomalies("cow", 2022)
+        flagged_after = {item.organization for item in (cow_after.items if cow_after else [])}
+        assert normal_row[1] not in flagged_after
+
+        # Нарушаем логику: реализовано больше произведённого -> обязательная ошибка "logic"
+        milk_row = db.conn.execute(
+            "SELECT m.rowid, o.nazvanie, m.proizvedeno_moloka FROM milk m JOIN organization o ON o.id = m.id_organization WHERE m.god = 2022 AND m.proizvedeno_moloka > 0 LIMIT 1"
+        ).fetchone()
+        db.conn.execute(
+            "UPDATE milk SET realizovano_moloka = ? WHERE rowid = ?",
+            (float(milk_row[2]) + 500.0, milk_row[0]),
+        )
+        db.conn.commit()
+        milk_after = svc.detect_table_anomalies("milk", 2022)
+        assert milk_after is not None
+        assert any(
+            item.kind == "logic"
+            and item.severity == "error"
+            and item.organization == milk_row[1]
+            and "100%" in item.metric_name
+            for item in milk_after.items
+        )

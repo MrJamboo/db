@@ -3,14 +3,28 @@
 from __future__ import annotations
 
 import argparse
+import multiprocessing
 import socket
+import sys
 import threading
 import time
 import webbrowser
 
 import uvicorn
 
+from app.config import IS_FROZEN, ensure_runtime_db
 from app.web.server import create_app
+
+
+def _configure_console_encoding() -> None:
+    """Настраивает UTF-8 вывод в консоль (важно для Windows cp866/cp1251)."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except OSError:
+                pass
 
 
 def _find_free_port(host: str, start_port: int = 8000, end_port: int = 8050) -> int:
@@ -27,7 +41,7 @@ def _find_free_port(host: str, start_port: int = 8000, end_port: int = 8050) -> 
     raise RuntimeError(f"Не удалось найти свободный порт в диапазоне {start_port}–{end_port}.")
 
 
-def _open_browser_when_ready(host: str, port: int, url: str, timeout: float = 5.0) -> None:
+def _open_browser_when_ready(host: str, port: int, url: str, timeout: float = 10.0) -> None:
     """Ждёт готовности TCP-порта и открывает браузер."""
     connect_host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
     deadline = time.monotonic() + timeout
@@ -41,9 +55,12 @@ def _open_browser_when_ready(host: str, port: int, url: str, timeout: float = 5.
 
 
 def main() -> None:
-    """Разбирает аргументы CLI, запускает сервер uvicorn и при необходимости открывает браузер."""
+    """Разбирает аргументы CLI, инициализирует БД, запускает uvicorn и при необходимости открывает браузер."""
+    multiprocessing.freeze_support()
+    _configure_console_encoding()
+
     parser = argparse.ArgumentParser(
-        description="Веб-приложение анализа данных молочного скотоводства"
+        description="Веб-приложение анализа данных молочного скотоводства (Красноярский ГАУ)"
     )
     parser.add_argument(
         "--host",
@@ -63,22 +80,38 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    host: str = args.host
-    port: int = args.port if args.port is not None else _find_free_port(host, 8000, 8050)
-    display_host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
-    url = f"http://{display_host}:{port}"
+    try:
+        db_file = ensure_runtime_db()
+        host: str = args.host
+        port: int = args.port if args.port is not None else _find_free_port(host, 8000, 8050)
+        display_host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+        url = f"http://{display_host}:{port}"
 
-    if not args.no_browser:
-        thread = threading.Thread(
-            target=_open_browser_when_ready,
-            args=(host, port, url),
-            daemon=True,
-        )
-        thread.start()
+        if not args.no_browser:
+            thread = threading.Thread(
+                target=_open_browser_when_ready,
+                args=(host, port, url),
+                daemon=True,
+            )
+            thread.start()
 
-    print(f"Веб-сервер запущен: {url}")
-    print("Для остановки нажмите Ctrl+C")
-    uvicorn.run(create_app(), host=host, port=port, log_level="warning")
+        print("=" * 60)
+        print("  Красноярский ГАУ — Аналитика молочного скотоводства")
+        print(f"  Веб-интерфейс: {url}")
+        print(f"  База данных:   {db_file}")
+        print("  Не закрывайте это окно во время работы (Ctrl+C — выход)")
+        print("=" * 60)
+        uvicorn.run(create_app(), host=host, port=port, log_level="warning")
+    except KeyboardInterrupt:
+        print("\nСервер остановлен.")
+    except Exception as exc:  # pragma: no cover - защитный вывод при ошибке запуска .exe
+        print(f"\nОшибка запуска приложения: {exc}", file=sys.stderr)
+        if IS_FROZEN and sys.stdin and sys.stdin.isatty():
+            try:
+                input("Нажмите Enter для выхода...")
+            except EOFError:
+                pass
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":

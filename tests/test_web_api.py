@@ -76,6 +76,10 @@ def test_tables_metric_with_slash_and_crud(
     assert milk["kind"] == "table"
     assert milk["name"] == "milk"
     assert len(milk["rows"]) == 57
+    assert milk["anomaly"] is not None
+    assert milk["anomaly"]["count"] == len(milk["anomaly"]["items"])
+    assert any(item["kind"] == "logic" for item in milk["anomaly"]["items"])
+    assert any(item["kind"] == "iqr" for item in milk["anomaly"]["items"])
 
     metric_res = client.get(f"/api/tables/{METRIC_YIELD}", params={"year": 2022})
     assert metric_res.status_code == 200
@@ -263,3 +267,21 @@ def test_simulation_scopes_analyze_whatif_and_optimize(client: TestClient) -> No
         assert opt["strategy"] == strategy
         assert len(opt["rows"]) == 57
         assert opt["allocated_budget_k"] <= budget_k + 1e-3
+
+
+def test_ensure_runtime_db_copies_seed_once(tmp_path: Path) -> None:
+    from app.config import ensure_runtime_db
+
+    seed = tmp_path / "seed" / "db.db"
+    seed.parent.mkdir(parents=True)
+    seed.write_bytes(b"seed-db-v1")
+
+    target = tmp_path / "runtime" / "db.db"
+    resolved = ensure_runtime_db(target_path=target, seed_path=seed)
+    assert resolved == target
+    assert target.read_bytes() == b"seed-db-v1"
+
+    # Повторный вызов не перезаписывает пользовательские изменения в рабочей БД
+    target.write_bytes(b"user-modified-db")
+    ensure_runtime_db(target_path=target, seed_path=seed)
+    assert target.read_bytes() == b"user-modified-db"

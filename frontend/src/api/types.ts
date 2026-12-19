@@ -106,15 +106,20 @@ export interface OverviewResponse {
 }
 
 export interface AnomalyItem {
+  kind: "logic" | "iqr";
+  severity: "error" | "warning";
   organization: string;
-  deviation_pct: number;
-  value: number;
-  average: number;
+  metric_name: string;
+  message: string;
+  value?: number | null;
+  median?: number | null;
+  lower_bound?: number | null;
+  upper_bound?: number | null;
 }
 
 export interface AnomalyReport {
-  metric_name: string;
-  threshold_pct: number;
+  method: string;
+  count: number;
   message?: string;
   items: AnomalyItem[];
 }

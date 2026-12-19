@@ -650,12 +650,12 @@ def get_table_data(
             )
 
             anomaly_payload: dict[str, Any] | None = None
-            if sys_name in ("cow", "milk"):
-                report = AnalyticsService.detect_anomalies(rows, cols, display)
+            if sys_name in ("cow", "milk") and year_val is not None:
+                report = AnalyticsService(db).detect_table_anomalies(sys_name, year_val)
                 if report is not None:
                     anomaly_payload = {
-                        "metric_name": report.metric_name,
-                        "threshold_pct": report.threshold_pct,
+                        "method": report.method,
+                        "count": len(report.items),
                         "items": [dataclasses.asdict(item) for item in report.items],
                         "message": report.format_message(),
                     }

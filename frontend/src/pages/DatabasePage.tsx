@@ -18,7 +18,6 @@ import type {
 import { DataTable } from "../components/DataTable";
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
-import { formatNumber } from "../lib/format";
 
 interface DatabasePageProps {
   year: string;
@@ -562,27 +561,46 @@ export const DatabasePage: React.FC<DatabasePageProps> = ({ year, meta, onYearsU
       )}
 
       {tableData?.anomaly && tableData.anomaly.items.length > 0 && (
-        <div className="alert alert-amber" data-testid="db-anomaly-banner">
-          <div className="alert-content">
-            <AlertTriangle size={18} className="alert-icon" />
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <strong>
-                Обнаружены статистические аномалии по показателю «{tableData.anomaly.metric_name}»
-                (отклонение &gt; {tableData.anomaly.threshold_pct}% от среднего)
-              </strong>
-              <ul style={{ margin: "2px 0 0", paddingLeft: 18 }}>
-                {tableData.anomaly.items.map((item, idx) => (
-                  <li key={idx}>
-                    <strong>{item.organization}</strong>: отклонение{" "}
-                    <span className="tabular">{formatNumber(item.deviation_pct, 1)}%</span> (значение{" "}
-                    <span className="tabular">{formatNumber(item.value, 1)}</span> при среднем{" "}
-                    <span className="tabular">{formatNumber(item.average, 1)}</span>)
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
+        <details className="alert alert-amber" open data-testid="db-anomaly-banner" style={{ display: "block" }}>
+          <summary
+            style={{
+              cursor: "pointer",
+              listStyle: "none",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              fontWeight: 600,
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <AlertTriangle size={17} className="alert-icon" />
+              Контроль качества данных ({tableData.anomaly.items.length}) —{" "}
+              <span style={{ fontWeight: 400 }}>{tableData.anomaly.method}</span>
+            </span>
+            <span style={{ fontSize: 12, opacity: 0.8 }}>Свернуть / развернуть</span>
+          </summary>
+          <ul style={{ margin: "10px 0 2px", paddingLeft: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+            {tableData.anomaly.items.map((item, idx) => (
+              <li key={idx} style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", fontSize: 13 }}>
+                <span
+                  className={`badge ${
+                    item.severity === "error"
+                      ? "badge-crimson"
+                      : item.kind === "logic"
+                        ? "badge-amber"
+                        : "badge-teal"
+                  }`}
+                >
+                  {item.kind === "logic" ? "Логика" : "IQR-выброс"}
+                </span>
+                <strong>{item.organization}</strong>
+                <span style={{ color: "var(--ink-secondary)" }}>({item.metric_name}):</span>
+                <span>{item.message}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {loading && (

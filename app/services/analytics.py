@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
 from app.config import (
-    ANOMALY_RULES,
     DIRECT_INDICATOR_MAPPING,
     GROUP_MODULE_ROWS_1,
     GROUP_MODULE_ROWS_2,
@@ -37,29 +36,30 @@ OPERATORS: dict[str, Callable[[float, float], bool]] = {
 
 @dataclass(frozen=True)
 class AnomalyItem:
+    kind: str  # "logic" | "iqr"
+    severity: str  # "error" | "warning"
     organization: str
-    deviation_pct: float
-    value: float
-    average: float
+    metric_name: str
+    message: str
+    value: float | None = None
+    median: float | None = None
+    lower_bound: float | None = None
+    upper_bound: float | None = None
 
 
 @dataclass(frozen=True)
 class AnomalyReport:
-    metric_name: str
-    threshold_pct: float
+    method: str
     items: list[AnomalyItem]
 
     def format_message(self) -> str:
         lines = [
-            f"⚠️ Обнаружены аномалии по показателю: {self.metric_name}",
-            f"Порог отклонения: {self.threshold_pct}% от среднего",
+            f"Контроль качества данных ({self.method}): найдено {len(self.items)}",
             "",
         ]
         for idx, item in enumerate(self.items, start=1):
-            lines.append(
-                f"{idx}. {item.organization}: отклонение {item.deviation_pct:.1f}% "
-                f"(значение {item.value:.1f} при среднем {item.average:.1f})"
-            )
+            tag = "Логика" if item.kind == "logic" else "IQR-выброс"
+            lines.append(f"{idx}. [{tag}] {item.organization} — {item.metric_name}: {item.message}")
         return "\n".join(lines)
 
 
@@ -654,57 +654,198 @@ class AnalyticsService:
 
         raise ValueError(f"Неизвестный номер запроса: {query_id}")
 
-    # -------------------- Обнаружение аномалий --------------------
+    # -------------------- Контроль качества данных и IQR-выбросы --------------------
 
     @staticmethod
-    def detect_anomalies(
-        rows: Sequence[Sequence[Any]],
-        column_names: Sequence[str],
-        table_display_name: str,
-        top_n: int = 3,
+    def _iqr_unit_outliers(
+        entries: Sequence[tuple[str, float]],
+        metric_name: str,
+        unit: str,
+        decimals: int = 1,
+    ) -> list[tuple[float, AnomalyItem]]:
+        """Находит статистические выбросы по удельным показателям методом IQR Тьюки [Q1-1.5*IQR; Q3+1.5*IQR]."""
+        if len(entries) < 5:
+            return []
+
+        import numpy as np
+
+        vals = np.array([v for _, v in entries], dtype=float)
+        q1, median, q3 = (float(x) for x in np.percentile(vals, [25, 50, 75]))
+        iqr = q3 - q1
+        if iqr <= 0.0:
+            return []
+
+        lo = max(0.0, q1 - 1.5 * iqr)
+        hi = q3 + 1.5 * iqr
+
+        def _fmt(v: float) -> str:
+            return f"{v:,.{decimals}f}".replace(",", " ").replace(".", ",")
+
+        found: list[tuple[float, AnomalyItem]] = []
+        for org, val in entries:
+            if val < lo or val > hi:
+                direction = "выше" if val > hi else "ниже"
+                score = abs(val - median) / iqr
+                msg = (
+                    f"{_fmt(val)} {unit} ({direction} коридора IQR {_fmt(lo)}–{_fmt(hi)}; "
+                    f"медиана {_fmt(median)})"
+                )
+                found.append(
+                    (
+                        score,
+                        AnomalyItem(
+                            kind="iqr",
+                            severity="warning",
+                            organization=org,
+                            metric_name=metric_name,
+                            message=msg,
+                            value=round(val, 2),
+                            median=round(median, 2),
+                            lower_bound=round(lo, 2),
+                            upper_bound=round(hi, 2),
+                        ),
+                    )
+                )
+        return found
+
+    def detect_table_anomalies(
+        self,
+        table_or_display: str,
+        year: int,
     ) -> AnomalyReport | None:
-        """Выявляет топ-N аномалий (отклонение > порога от среднего) для таблиц cow/milk."""
-        rule = ANOMALY_RULES.get(table_display_name)
-        if rule is None or not rows:
+        """Проверяет таблицы cow/milk на логические ошибки и выбросы по удельным показателям (метод IQR)."""
+        table = self.db.resolve_table_name(table_or_display)
+        if table not in ("cow", "milk"):
             return None
 
-        target_col, metric_label, threshold_pct = rule
-        if target_col not in column_names:
+        cols, rows = self.db.fetch_table_rows(table, year=int(year), resolve_fk=True)
+        if not rows:
             return None
 
-        col_idx = list(column_names).index(target_col)
-        org_idx = len(column_names) - 1
+        col_idx = {c: i for i, c in enumerate(cols)}
+        logic_items: list[AnomalyItem] = []
+        iqr_scored: list[tuple[float, AnomalyItem]] = []
 
-        values: list[float] = []
-        orgs: list[str] = []
-        for row in rows:
-            try:
-                val = float(row[col_idx]) if row[col_idx] is not None else None
-            except (ValueError, TypeError):
-                val = None
-            if val is not None and val > 0:
-                values.append(val)
-                orgs.append(str(row[org_idx]))
+        if table == "milk":
+            cost_per_cwt: list[tuple[str, float]] = []
+            price_per_cwt: list[tuple[str, float]] = []
 
-        if not values:
+            for row in rows:
+                org = str(row[col_idx["id_organization"]])
+                prod = float(row[col_idx["proizvedeno_moloka"]] or 0.0)
+                sold = float(row[col_idx["realizovano_moloka"]] or 0.0)
+                full_cost = float(row[col_idx["polnaya_sebestoimost_realizovanogo_moloka"]] or 0.0)
+                prod_cost = float(row[col_idx["proizvodstvennaya_sebestoimost_moloka"]] or 0.0)
+                rev = float(row[col_idx["virychka_ot_realizacii_moloka"]] or 0.0)
+                sub = float(row[col_idx["gosudarstvennaya_podderska_molochnoy_otrasli"]] or 0.0)
+
+                if min(prod, sold, full_cost, prod_cost, rev, sub) < 0.0:
+                    logic_items.append(
+                        AnomalyItem(
+                            kind="logic",
+                            severity="error",
+                            organization=org,
+                            metric_name="Отрицательные значения",
+                            message="Обнаружено отрицательное значение в показателях по молоку",
+                        )
+                    )
+                if sold > prod + 1e-6:
+                    logic_items.append(
+                        AnomalyItem(
+                            kind="logic",
+                            severity="error",
+                            organization=org,
+                            metric_name="Товарность > 100%",
+                            message=f"Реализовано {sold:,.1f} ц больше, чем произведено ({prod:,.1f} ц)".replace(",", " "),
+                            value=round(sold, 1),
+                        )
+                    )
+                elif prod > 0.0 and sold <= 0.0:
+                    logic_items.append(
+                        AnomalyItem(
+                            kind="logic",
+                            severity="warning",
+                            organization=org,
+                            metric_name="Нулевая реализация",
+                            message=f"Произведено {prod:,.1f} ц молока, но реализация равна 0 ц".replace(",", " "),
+                            value=0.0,
+                        )
+                    )
+
+                if sold > 0.0 and full_cost > 0.0:
+                    cost_per_cwt.append((org, full_cost * 1000.0 / sold))
+                if sold > 0.0 and rev > 0.0:
+                    price_per_cwt.append((org, rev * 1000.0 / sold))
+
+            iqr_scored.extend(
+                self._iqr_unit_outliers(cost_per_cwt, "Полная себестоимость 1 ц", "руб./ц", decimals=0)
+            )
+            iqr_scored.extend(
+                self._iqr_unit_outliers(price_per_cwt, "Средняя цена реализации 1 ц", "руб./ц", decimals=0)
+            )
+
+        elif table == "cow":
+            cost_per_cow: list[tuple[str, float]] = []
+            calves_per_100: list[tuple[str, float]] = []
+
+            for row in rows:
+                org = str(row[col_idx["id_organization"]])
+                herd = float(row[col_idx["srednegodovoe_pogolovie"]] or 0.0)
+                cost = float(row[col_idx["zatrati_na_molochnoe_stado"]] or 0.0)
+                calves = float(row[col_idx["priplod"]] or 0.0)
+
+                if min(herd, cost, calves) < 0.0:
+                    logic_items.append(
+                        AnomalyItem(
+                            kind="logic",
+                            severity="error",
+                            organization=org,
+                            metric_name="Отрицательные значения",
+                            message="Обнаружено отрицательное значение в показателях по стаду",
+                        )
+                    )
+                if herd <= 0.0 and (cost > 0.0 or calves > 0.0):
+                    logic_items.append(
+                        AnomalyItem(
+                            kind="logic",
+                            severity="error",
+                            organization=org,
+                            metric_name="Нулевое поголовье",
+                            message="Указано нулевое поголовье при ненулевых затратах или приплоде",
+                            value=0.0,
+                        )
+                    )
+                elif herd > 0.0 and calves <= 0.0:
+                    logic_items.append(
+                        AnomalyItem(
+                            kind="logic",
+                            severity="warning",
+                            organization=org,
+                            metric_name="Нулевой приплод",
+                            message=f"Поголовье {herd:,.0f} гол., но приплод равен 0 гол.".replace(",", " "),
+                            value=0.0,
+                        )
+                    )
+
+                if herd > 0.0 and cost > 0.0:
+                    cost_per_cow.append((org, cost / herd))
+                if herd > 0.0 and calves > 0.0:
+                    calves_per_100.append((org, calves / herd * 100.0))
+
+            iqr_scored.extend(
+                self._iqr_unit_outliers(cost_per_cow, "Затраты на 1 корову", "тыс. руб./гол.", decimals=1)
+            )
+            iqr_scored.extend(
+                self._iqr_unit_outliers(calves_per_100, "Выход приплода на 100 коров", "гол.", decimals=1)
+            )
+
+        logic_items.sort(key=lambda item: (0 if item.severity == "error" else 1, item.organization))
+        iqr_scored.sort(key=lambda pair: pair[0], reverse=True)
+        all_items = logic_items + [item for _, item in iqr_scored]
+        if not all_items:
             return None
 
-        avg_val = sum(values) / len(values)
-        if avg_val == 0:
-            return None
-
-        anomalies: list[AnomalyItem] = []
-        for org, val in zip(orgs, values):
-            deviation = abs(val / avg_val - 1.0) * 100.0
-            if deviation > threshold_pct:
-                anomalies.append(AnomalyItem(org, deviation, val, avg_val))
-
-        if not anomalies:
-            return None
-
-        anomalies.sort(key=lambda item: item.deviation_pct, reverse=True)
         return AnomalyReport(
-            metric_name=metric_label,
-            threshold_pct=threshold_pct,
-            items=anomalies[:top_n],
+            method="Логические проверки и метод IQR (Тьюки) по удельным показателям",
+            items=all_items,
         )
