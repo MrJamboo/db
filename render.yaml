@@ -1,0 +1,9 @@
+# Render Blueprint: 1-click деплой из GitHub (New + -> Blueprint -> выбрать репозиторий MrJamboo/db)
+# Опционально в настройках сервиса (Environment) можно добавить переменную MISTRAL_API_KEY для ИИ-отчётов.
+services:
+  - type: web
+    name: kgau-dairy-bi
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /health

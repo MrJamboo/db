@@ -36,6 +36,10 @@ def _strict_json(response: Any) -> Any:
 
 
 def test_spa_index_and_unknown_api_404(client: TestClient) -> None:
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok"}
+
     res = client.get("/")
     assert res.status_code == 200
     assert '<div id="root">' in res.text

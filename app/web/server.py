@@ -38,6 +38,10 @@ def create_app() -> FastAPI:
 
     static_root = STATIC_DIR.resolve()
 
+    @app.get("/health", include_in_schema=False)
+    def healthcheck() -> dict[str, str]:
+        return {"status": "ok"}
+
     @app.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str) -> FileResponse:
         if full_path == "api" or full_path.startswith("api/"):

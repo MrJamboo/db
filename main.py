@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import multiprocessing
+import os
 import socket
 import sys
 import threading
@@ -59,19 +60,22 @@ def main() -> None:
     multiprocessing.freeze_support()
     _configure_console_encoding()
 
+    env_port = os.environ.get("PORT", "").strip()
+    default_port = int(env_port) if env_port.isdigit() else None
+
     parser = argparse.ArgumentParser(
         description="Веб-приложение анализа данных молочного скотоводства (Красноярский ГАУ)"
     )
     parser.add_argument(
         "--host",
-        default="127.0.0.1",
-        help="Хост для привязки сервера (по умолчанию 127.0.0.1)",
+        default=os.environ.get("HOST", "127.0.0.1"),
+        help="Хост для привязки сервера (по умолчанию 127.0.0.1 или переменная HOST)",
     )
     parser.add_argument(
         "--port",
         type=int,
-        default=None,
-        help="Порт сервера (по умолчанию автопоиск 8000–8050)",
+        default=default_port,
+        help="Порт сервера (по умолчанию переменная PORT или автопоиск 8000–8050)",
     )
     parser.add_argument(
         "--no-browser",
@@ -101,7 +105,14 @@ def main() -> None:
         print(f"  База данных:   {db_file}")
         print("  Не закрывайте это окно во время работы (Ctrl+C — выход)")
         print("=" * 60)
-        uvicorn.run(create_app(), host=host, port=port, log_level="warning")
+        uvicorn.run(
+            create_app(),
+            host=host,
+            port=port,
+            log_level="warning",
+            proxy_headers=True,
+            forwarded_allow_ips="*",
+        )
     except KeyboardInterrupt:
         print("\nСервер остановлен.")
     except Exception as exc:  # pragma: no cover - защитный вывод при ошибке запуска .exe
