@@ -9,3 +9,5 @@ venv/
 *.xlsx
 !template*.xlsx
 .env
+frontend/node_modules/
+

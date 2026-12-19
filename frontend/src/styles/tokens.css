@@ -1,0 +1,62 @@
+:root {
+  /* Surfaces */
+  --bg-canvas: #F6F7F4;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EFF2EC;
+  --bg-hover: #E8ECE5;
+
+  /* Borders */
+  --border: #DFE4DC;
+  --border-strong: #C9D2C4;
+
+  /* Brand Primary — Deep Forest Emerald */
+  --brand: #1B5E3F;
+  --brand-hover: #144830;
+  --brand-soft: #EAF4EE;
+  --brand-border: #BCD9C9;
+
+  /* Semantic Accents */
+  --amber: #C97A16;
+  --amber-soft: #FCF4E6;
+  --amber-border: #EED5A8;
+
+  --crimson: #C0392B;
+  --crimson-soft: #FBECEB;
+  --crimson-border: #EDC5C0;
+
+  --teal: #1D6F8A;
+  --teal-soft: #E9F3F6;
+  --teal-border: #BBD9E3;
+
+  --slate: #64746B;
+  --slate-soft: #EEF1EF;
+  --slate-border: #D2D9D4;
+
+  /* Ink */
+  --ink: #16201B;
+  --ink-secondary: #4E5D55;
+  --ink-muted: #7D8A82;
+
+  /* Typography */
+  --font-sans: "Inter", "Manrope", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Layout */
+  --sidebar-width: 248px;
+  --topbar-height: 64px;
+  --content-max-width: 1480px;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(22, 32, 27, 0.05);
+  --shadow-sm: 0 2px 8px rgba(22, 32, 27, 0.07);
+  --shadow-md: 0 12px 32px rgba(22, 32, 27, 0.14);
+
+  /* Transitions */
+  --transition-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
