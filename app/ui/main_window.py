@@ -24,6 +24,7 @@ from app.ui.crud_dialogs import AddDataDialog, EditDataDialog, confirm_and_delet
 from app.ui.dashboard_window import DashboardWindow
 from app.ui.import_dialogs import ImportDataDialog
 from app.ui.report_dialogs import GroupingParamsDialog, QueryParamsDialog
+from app.ui.simulation_window import SimulationWindow
 from app.ui.table_window import TableWindow
 from app.ui.widgets import (
     WindowRegistry,
@@ -480,11 +481,12 @@ class App(ctk.CTk):
         self.page.grid_rowconfigure(0, weight=1)
         self._show_bg_logo()
 
-        self.tabview = ctk.CTkTabview(self.page, width=450)
+        self.tabview = ctk.CTkTabview(self.page, width=460)
         self.tabview.grid(row=0, column=0, rowspan=6, columnspan=2, sticky="nsew")
         tab_queries = self.tabview.add("Запросы")
         tab_groups = self.tabview.add("Группировки")
         tab_corr = self.tabview.add("Корр-рег анализ")
+        tab_sim = self.tabview.add("Сценарии")
 
         # Вкладка «Запросы»
         ctk.CTkLabel(
@@ -548,6 +550,49 @@ class App(ctk.CTk):
             font=("Arial", 14),
             command=lambda: CorrelationSetupDialog(self, self.analytics, self.available_years),
         ).grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
+
+        # Вкладка «Сценарии»
+        ctk.CTkLabel(
+            tab_sim,
+            text="Моделирование и господдержка",
+            anchor=tk.CENTER,
+            width=320,
+            font=("Arial", 15),
+        ).grid(row=0, column=0, pady=(5, 10), sticky="nsew")
+
+        ctk.CTkButton(
+            tab_sim,
+            width=393,
+            text="Окупаемость и зависимость от субсидий",
+            font=("Arial", 14),
+            command=lambda: self._open_simulation_window(0),
+        ).grid(row=1, column=0, padx=15, ipadx=7, ipady=7)
+
+        ctk.CTkButton(
+            tab_sim,
+            width=393,
+            text="Сценарный симулятор «Что-если»",
+            font=("Arial", 14),
+            command=lambda: self._open_simulation_window(1),
+        ).grid(row=2, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
+
+        ctk.CTkButton(
+            tab_sim,
+            width=393,
+            text="Оптимизация господдержки (LP)",
+            font=("Arial", 14),
+            fg_color=COLORS["primary"],
+            hover_color=COLORS["primary_hover"],
+            command=lambda: self._open_simulation_window(2),
+        ).grid(row=3, column=0, padx=15, pady=(10, 0), ipadx=7, ipady=7)
+
+    def _open_simulation_window(self, initial_tab: int = 0) -> None:
+        win = self.windows.open_or_focus(
+            "Моделирование",
+            lambda: SimulationWindow(self, registry_key="Моделирование", initial_tab=initial_tab),
+        )
+        if isinstance(win, SimulationWindow):
+            win.select_tab(initial_tab)
 
     def _execute_report_query(
         self,

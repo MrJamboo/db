@@ -229,6 +229,38 @@ class Database:
         self.cursor.execute(sql, params)
         return [float(row[0]) for row in self.cursor.fetchall() if row[0] is not None]
 
+    def fetch_simulation_records(self, year: int) -> list[dict[str, Any]]:
+        """Возвращает объединённые производственно-финансовые данные хозяйств за указанный год."""
+        self.cursor.execute(
+            """
+            SELECT
+                o.id AS org_id,
+                o.god AS year,
+                o.nazvanie AS org_name,
+                o.ploshad_selskoxozyastvennih_ugodiy AS area_ha,
+                r.id AS raion_id,
+                r.nazvanie AS raion_name,
+                z.id AS zona_id,
+                z.nazvanie AS zona_name,
+                COALESCE(c.srednegodovoe_pogolovie, 0.0) AS herd_count,
+                COALESCE(m.proizvedeno_moloka, 0.0) AS produced_cwt,
+                COALESCE(m.realizovano_moloka, 0.0) AS sold_cwt,
+                COALESCE(m.polnaya_sebestoimost_realizovanogo_moloka, 0.0) AS full_cost_k,
+                COALESCE(m.virychka_ot_realizacii_moloka, 0.0) AS revenue_k,
+                COALESCE(m.gosudarstvennaya_podderska_molochnoy_otrasli, 0.0) AS subsidy_k
+            FROM milk m
+            JOIN organization o ON o.id = m.id_organization AND o.god = m.god
+            JOIN raion r ON r.id = o.id_raion
+            JOIN zona z ON z.id = r.id_zona
+            LEFT JOIN cow c ON c.id_organization = m.id_organization AND c.god = m.god
+            WHERE m.god = ?
+            ORDER BY z.id, r.nazvanie, o.nazvanie
+            """,
+            (int(year),),
+        )
+        columns = [desc[0] for desc in self.cursor.description]
+        return [dict(zip(columns, row)) for row in self.cursor.fetchall()]
+
     # -------------------- Добавление записей --------------------
 
     @staticmethod

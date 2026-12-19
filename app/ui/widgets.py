@@ -85,7 +85,7 @@ def sort_treeview_column(tree: ttk.Treeview, column: str, reverse: bool) -> None
         tag = "table" if index % 2 == 0 else "table1"
         tree.item(child, tags=(tag,))
 
-    tree.heading(column, command=lambda c=column: sort_treeview_column(c, not reverse))
+    tree.heading(column, command=lambda c=column: sort_treeview_column(tree, c, not reverse))
 
 
 def populate_treeview(tree: ttk.Treeview, rows: Sequence[Sequence[Any]]) -> None:
