@@ -65,6 +65,14 @@ EXCLUDE_MODULES = [
 
 
 def build() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except OSError:
+                pass
+
     index_html = STATIC_DIR / "index.html"
     if not index_html.is_file():
         raise FileNotFoundError(
