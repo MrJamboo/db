@@ -50,7 +50,7 @@ export interface MetaResponse {
     | Array<[string, string, string]>
     | Array<{ key?: string; description?: string; field?: string; label?: string; example: string }>;
   ai_configured: boolean;
-  about_text: string;
+  read_only?: boolean;
 }
 
 export interface OverviewKpiItem {
@@ -69,6 +69,7 @@ export interface OverviewResponse {
   year: number;
   org_count?: number;
   farm_count?: number;
+  total_org_count?: number;
   active_count?: number;
   inactive_count?: number;
   total_herd?: number;
@@ -89,6 +90,10 @@ export interface OverviewResponse {
     produced_pct?: number | null;
     yield_pct?: number | null;
     profit_with_sub_pct?: number | null;
+    profit_no_sub_pct?: number | null;
+    profit_comparable_basis?: "with_sub" | "no_sub";
+    prev_farm_count?: number | null;
+    farm_count_diff?: number | null;
     herd_pct?: number | null;
   };
   kpis?: OverviewKpiItem[] | Record<string, unknown>;
@@ -103,6 +108,37 @@ export interface OverviewResponse {
     | Array<Record<string, unknown>>
     | { columns: string[]; column_labels?: string[]; rows: TableRow[] };
   warnings: string[];
+}
+
+export interface FarmProfileYear {
+  year: number;
+  has_data: boolean;
+  area_ha: number | null;
+  herd_count: number | null;
+  produced_cwt: number | null;
+  sold_cwt: number | null;
+  yield_kg: number | null;
+  cost_per_cow_k: number | null;
+  prod_cost_per_cwt: number | null;
+  avg_sale_price_per_cwt: number | null;
+  revenue_k: number | null;
+  subsidy_k: number | null;
+  profit_no_sub_k: number | null;
+  profit_with_sub_k: number | null;
+  profitability_no_sub_pct: number | null;
+  profitability_with_sub_pct: number | null;
+  status: string;
+  region_avg_yield_kg: number | null;
+  region_avg_prof_no_sub_pct: number | null;
+  zone_avg_yield_kg: number | null;
+  zone_avg_prof_no_sub_pct: number | null;
+}
+
+export interface FarmProfileResponse {
+  org_name: string;
+  raion_name: string;
+  zona_name: string;
+  years: FarmProfileYear[];
 }
 
 export interface AnomalyItem {

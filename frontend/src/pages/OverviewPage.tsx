@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { api } from "../api/client";
 import type { OverviewKpiItem, OverviewResponse, TableRow } from "../api/types";
 import { DataTable } from "../components/DataTable";
 import { EChartBox } from "../components/EChartBox";
+import { FarmProfileModal } from "../components/FarmProfileModal";
 import { KpiCard } from "../components/KpiCard";
 import { StatusBadge } from "../components/StatusBadge";
 import {
@@ -90,16 +91,23 @@ function normalizeKpis(data: OverviewResponse): NormalizedKpi[] {
   const prof = getNum("profitability_with_sub_pct", "profitability_pct");
   const sub = getNum("total_subsidy_k", "subsidy_k");
 
-  const mkDelta = (pct: number | null | undefined, suffix = "%") => {
+  const mkDelta = (pct: number | null | undefined, suffix = "%", customLabel?: string) => {
     if (!isFiniteNumber(pct)) return { text: undefined, tone: "neutral" as const };
     const d = formatDelta(pct, 1, suffix);
-    return { text: `${d.text} ${prevLabel}`, tone: d.tone };
+    return { text: `${d.text} ${customLabel ?? prevLabel}`, tone: d.tone };
   };
 
   const dHerd = mkDelta(deltas?.herd_pct);
   const dMilk = mkDelta(deltas?.produced_pct);
   const dYield = mkDelta(deltas?.yield_pct);
-  const dProfit = mkDelta(deltas?.profit_with_sub_pct);
+  const useNoSubDelta =
+    deltas?.profit_comparable_basis === "no_sub" && isFiniteNumber(deltas?.profit_no_sub_pct);
+  const noSubPrevLabel = deltas?.prev_year
+    ? `к ${deltas.prev_year} (без субс.)`
+    : "(без субс.)";
+  const dProfit = useNoSubDelta
+    ? mkDelta(deltas?.profit_no_sub_pct, "%", noSubPrevLabel)
+    : mkDelta(deltas?.profit_with_sub_pct);
 
   return [
     {
@@ -175,6 +183,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ year, onFarmCountKno
   const [error, setError] = useState<string | null>(null);
   const [trendMetric, setTrendMetric] = useState<string>("milk");
   const [zoneMetric, setZoneMetric] = useState<string>("produced_cwt");
+  const [selectedFarm, setSelectedFarm] = useState<string | null>(null);
 
   const loadData = () => {
     setLoading(true);
@@ -487,6 +496,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ year, onFarmCountKno
     );
   }
 
+  const farmDiff = data.deltas?.farm_count_diff;
+  const showSampleNote = isFiniteNumber(farmDiff) && farmDiff !== 0;
+  const reportedFarms = data.farm_count ?? data.org_count;
+  const totalOrgs = data.total_org_count;
+  const prevYear = data.deltas?.prev_year;
+  const diffFormatted = isFiniteNumber(farmDiff)
+    ? farmDiff > 0
+      ? `+${farmDiff}`
+      : `−${Math.abs(farmDiff)}`
+    : "";
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }} data-testid="overview-page">
       {data.warnings && data.warnings.length > 0 && (
@@ -498,6 +518,21 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ year, onFarmCountKno
                 <span key={i}>{w}</span>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {showSampleNote && (
+        <div className="alert alert-teal" data-testid="overview-sample-note">
+          <div className="alert-content">
+            <Info size={17} className="alert-icon" />
+            <span>
+              В отчётности за {data.year} г. {reportedFarms ?? "—"}
+              {isFiniteNumber(totalOrgs) ? ` из ${totalOrgs}` : ""} хозяйств (
+              {diffFormatted}
+              {prevYear ? ` к ${prevYear} г.` : ""}) — динамика валовых объёмов частично отражает
+              изменение состава выборки.
+            </span>
           </div>
         </div>
       )}
@@ -588,7 +623,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ year, onFarmCountKno
       <section>
         <div style={{ marginBottom: 10 }}>
           <h2 className="card-title">Лидеры по продуктивности коров ({year} г.)</h2>
-          <p className="card-subtitle">Ведущие организации региона по среднегодовому удою на 1 корову</p>
+          <p className="card-subtitle">
+            Ведущие организации региона по среднегодовому удою на 1 корову (нажмите на хозяйство для
+            просмотра 3-летнего профиля)
+          </p>
         </div>
         <DataTable
           columns={topFarmsTable.columns}
@@ -597,12 +635,35 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ year, onFarmCountKno
           exportFilename={`top_farms_${year}.xlsx`}
           exportHeaderLines={[`Лидеры по продуктивности за ${year} год`]}
           selectable={false}
-          renderCell={(col, val) =>
-            col === "status" ? <StatusBadge status={String(val ?? "")} /> : undefined
-          }
+          renderCell={(col, val) => {
+            if (
+              (col === "org_name" || col === "Организация" || col === "organization") &&
+              val &&
+              String(val) !== "—"
+            ) {
+              const name = String(val);
+              return (
+                <button
+                  type="button"
+                  className="farm-link-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedFarm(name);
+                  }}
+                  title="Открыть профиль хозяйства за 2022–2024 гг."
+                >
+                  {name}
+                </button>
+              );
+            }
+            if (col === "status") return <StatusBadge status={String(val ?? "")} />;
+            return undefined;
+          }}
           testId="overview-top-farms-table"
         />
       </section>
+
+      <FarmProfileModal orgName={selectedFarm} onClose={() => setSelectedFarm(null)} />
     </div>
   );
 };

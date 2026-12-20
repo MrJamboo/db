@@ -30,7 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "overview", label: "Главная сводка", icon: LayoutDashboard, section: "main" },
   { id: "database", label: "База данных", icon: Database, section: "main" },
   { id: "reports", label: "Запросы и группировки", icon: FileSpreadsheet, section: "analytics" },
-  { id: "dashboard", label: "Дашборд", icon: BarChart3, section: "analytics" },
+  { id: "dashboard", label: "Графики группировок", icon: BarChart3, section: "analytics" },
   { id: "correlation", label: "Корреляция и регрессия", icon: GitBranch, section: "analytics" },
   { id: "simulation", label: "Сценарии и субсидии", icon: SlidersHorizontal, section: "analytics" },
   { id: "about", label: "О программе", icon: Info, section: "system" },

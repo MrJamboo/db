@@ -16,7 +16,6 @@ from scipy import stats
 from scipy.stats import t as student_t
 
 from app.config import (
-    ABOUT_PROGRAM,
     COLUMN_DISPLAY_NAMES,
     CORRELATION_REGRESS_COLUMNS,
     DB_PATH,
@@ -32,6 +31,7 @@ from app.config import (
     YEARLY_TABLES,
     get_column_display_name,
     get_mistral_api_key,
+    is_read_only_mode,
 )
 from app.database import Database, DatabaseError
 from app.services.ai_service import AIService
@@ -402,6 +402,15 @@ def _build_content_disposition(filename: str) -> str:
     return f"attachment; filename=\"{ascii_fallback}\"; filename*=UTF-8''{quoted}"
 
 
+def _require_writable() -> None:
+    """Блокирует операции изменения БД при активном режиме DEMO_READ_ONLY."""
+    if is_read_only_mode():
+        raise HTTPException(
+            status_code=403,
+            detail="Демо-режим: редактирование базы данных отключено.",
+        )
+
+
 # -------------------- 1. Метаданные --------------------
 
 
@@ -454,7 +463,7 @@ def get_meta() -> dict[str, Any]:
                     for key, desc, example in IMPORT_EXAMPLE_ROWS
                 ],
                 "ai_configured": bool(get_mistral_api_key()),
-                "about_text": ABOUT_PROGRAM.strip(),
+                "read_only": is_read_only_mode(),
             }
         )
     except (DatabaseError, ValueError, ExcelIOError) as exc:
@@ -500,9 +509,19 @@ def get_overview(year: str | None = None) -> dict[str, Any]:
                     "profit_with_sub_pct": _pct_delta(
                         curr_kpis["profit_with_sub_k"], prev_kpis["profit_with_sub_k"]
                     ),
+                    "profit_no_sub_pct": _pct_delta(
+                        curr_kpis["profit_no_sub_k"], prev_kpis["profit_no_sub_k"]
+                    ),
+                    "profit_comparable_basis": (
+                        "with_sub"
+                        if (curr_kpis["total_subsidy_k"] > 0 and prev_kpis["total_subsidy_k"] > 0)
+                        else "no_sub"
+                    ),
                     "herd_pct": _pct_delta(
                         curr_kpis["total_herd"], prev_kpis["total_herd"]
                     ),
+                    "prev_farm_count": prev_kpis["farm_count"],
+                    "farm_count_diff": curr_kpis["farm_count"] - prev_kpis["farm_count"],
                 }
             else:
                 deltas = {
@@ -510,7 +529,11 @@ def get_overview(year: str | None = None) -> dict[str, Any]:
                     "produced_pct": None,
                     "yield_pct": None,
                     "profit_with_sub_pct": None,
+                    "profit_no_sub_pct": None,
+                    "profit_comparable_basis": "with_sub",
                     "herd_pct": None,
+                    "prev_farm_count": None,
+                    "farm_count_diff": None,
                 }
 
             trends = [all_year_kpis[y] for y in avail_years]
@@ -582,6 +605,7 @@ def get_overview(year: str | None = None) -> dict[str, Any]:
             return _sanitize_json(
                 {
                     **curr_kpis,
+                    "total_org_count": db.get_organization_count(target_year),
                     "deltas": deltas,
                     "trends": trends,
                     "zones": zones,
@@ -590,6 +614,180 @@ def get_overview(year: str | None = None) -> dict[str, Any]:
                     "warnings": target_analysis.warnings,
                 }
             )
+    except (DatabaseError, ValueError, ExcelIOError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/farms/{org_name:path}/profile")
+def get_farm_profile(org_name: str) -> dict[str, Any]:
+    """Возвращает многолетний профиль хозяйства в сравнении со средними по краю и зоне."""
+    try:
+        with Database(DB_PATH) as db:
+            avail_years = sorted(int(y) for y in db.get_available_years())
+            org_by_year: dict[int, dict[str, Any]] = {}
+            raion_name: str | None = None
+            zona_name: str | None = None
+
+            for y in avail_years:
+                db.cursor.execute(
+                    """
+                    SELECT o.id, o.ploshad_selskoxozyastvennih_ugodiy, r.nazvanie, z.nazvanie
+                    FROM organization o
+                    JOIN raion r ON r.id = o.id_raion
+                    JOIN zona z ON z.id = r.id_zona
+                    WHERE o.nazvanie = ? AND o.god = ?
+                    LIMIT 1
+                    """,
+                    (org_name, y),
+                )
+                row = db.cursor.fetchone()
+                if row is not None:
+                    org_by_year[y] = {
+                        "org_id": int(row[0]),
+                        "area_ha": None if row[1] is None else float(row[1]),
+                        "raion_name": str(row[2]),
+                        "zona_name": str(row[3]),
+                    }
+                    raion_name = str(row[2])
+                    zona_name = str(row[3])
+
+            if not org_by_year:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Организация «{org_name}» не найдена",
+                )
+
+            years_payload: list[dict[str, Any]] = []
+            for y in avail_years:
+                records = load_records(db, y)
+                analysis = analyze(records)
+
+                reg_herd = sum(fm.record.herd_count for fm in analysis.farms)
+                reg_produced = sum(fm.record.produced_cwt for fm in analysis.farms)
+                region_avg_yield_kg = _safe_ratio(reg_produced, reg_herd, 100.0)
+                region_avg_prof_no_sub_pct = analysis.summary.profitability_no_sub_pct
+
+                org_info = org_by_year.get(y)
+                target_zona = org_info["zona_name"] if org_info is not None else zona_name
+                z_farms = [fm for fm in analysis.farms if fm.record.zona_name == target_zona]
+                zs = aggregate_metrics(z_farms)
+                z_herd = sum(fm.record.herd_count for fm in z_farms)
+                z_produced = sum(fm.record.produced_cwt for fm in z_farms)
+                zone_avg_yield_kg = _safe_ratio(z_produced, z_herd, 100.0)
+                zone_avg_prof_no_sub_pct = zs.profitability_no_sub_pct
+
+                fm_match: FarmMetrics | None = None
+                if org_info is not None:
+                    target_org_id = org_info["org_id"]
+                    fm_match = next(
+                        (fm for fm in analysis.farms if fm.record.org_id == target_org_id),
+                        None,
+                    )
+
+                if fm_match is not None:
+                    rec = fm_match.record
+                    db.cursor.execute(
+                        """
+                        SELECT zatrati_na_molochnoe_stado
+                        FROM cow
+                        WHERE id_organization = ? AND god = ?
+                        LIMIT 1
+                        """,
+                        (rec.org_id, y),
+                    )
+                    cow_row = db.cursor.fetchone()
+                    cow_cost_k = (
+                        float(cow_row[0])
+                        if (cow_row is not None and cow_row[0] is not None)
+                        else None
+                    )
+
+                    db.cursor.execute(
+                        """
+                        SELECT proizvodstvennaya_sebestoimost_moloka
+                        FROM milk
+                        WHERE id_organization = ? AND god = ?
+                        LIMIT 1
+                        """,
+                        (rec.org_id, y),
+                    )
+                    milk_row = db.cursor.fetchone()
+                    milk_prod_cost_k = (
+                        float(milk_row[0])
+                        if (milk_row is not None and milk_row[0] is not None)
+                        else None
+                    )
+
+                    years_payload.append(
+                        {
+                            "year": y,
+                            "has_data": True,
+                            "area_ha": rec.area_ha,
+                            "herd_count": rec.herd_count,
+                            "produced_cwt": rec.produced_cwt,
+                            "sold_cwt": rec.sold_cwt,
+                            "yield_kg": _safe_ratio(rec.produced_cwt, rec.herd_count, 100.0),
+                            "cost_per_cow_k": (
+                                _safe_ratio(cow_cost_k, rec.herd_count, 1.0)
+                                if cow_cost_k is not None
+                                else None
+                            ),
+                            "prod_cost_per_cwt": (
+                                _safe_ratio(milk_prod_cost_k, rec.produced_cwt, 1000.0)
+                                if milk_prod_cost_k is not None
+                                else None
+                            ),
+                            "avg_sale_price_per_cwt": fm_match.avg_price_per_cwt,
+                            "revenue_k": rec.revenue_k,
+                            "subsidy_k": rec.subsidy_k,
+                            "profit_no_sub_k": fm_match.profit_no_sub_k,
+                            "profit_with_sub_k": fm_match.profit_with_sub_k,
+                            "profitability_no_sub_pct": fm_match.profitability_no_sub_pct,
+                            "profitability_with_sub_pct": fm_match.profitability_with_sub_pct,
+                            "status": fm_match.status,
+                            "region_avg_yield_kg": region_avg_yield_kg,
+                            "region_avg_prof_no_sub_pct": region_avg_prof_no_sub_pct,
+                            "zone_avg_yield_kg": zone_avg_yield_kg,
+                            "zone_avg_prof_no_sub_pct": zone_avg_prof_no_sub_pct,
+                        }
+                    )
+                else:
+                    years_payload.append(
+                        {
+                            "year": y,
+                            "has_data": False,
+                            "area_ha": org_info["area_ha"] if org_info is not None else None,
+                            "herd_count": None,
+                            "produced_cwt": None,
+                            "sold_cwt": None,
+                            "yield_kg": None,
+                            "cost_per_cow_k": None,
+                            "prod_cost_per_cwt": None,
+                            "avg_sale_price_per_cwt": None,
+                            "revenue_k": None,
+                            "subsidy_k": None,
+                            "profit_no_sub_k": None,
+                            "profit_with_sub_k": None,
+                            "profitability_no_sub_pct": None,
+                            "profitability_with_sub_pct": None,
+                            "status": "Нет отчётности",
+                            "region_avg_yield_kg": region_avg_yield_kg,
+                            "region_avg_prof_no_sub_pct": region_avg_prof_no_sub_pct,
+                            "zone_avg_yield_kg": zone_avg_yield_kg,
+                            "zone_avg_prof_no_sub_pct": zone_avg_prof_no_sub_pct,
+                        }
+                    )
+
+            return _sanitize_json(
+                {
+                    "org_name": org_name,
+                    "raion_name": raion_name,
+                    "zona_name": zona_name,
+                    "years": years_payload,
+                }
+            )
+    except HTTPException:
+        raise
     except (DatabaseError, ValueError, ExcelIOError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -650,7 +848,7 @@ def get_table_data(
             )
 
             anomaly_payload: dict[str, Any] | None = None
-            if sys_name in ("cow", "milk") and year_val is not None:
+            if sys_name in ("cow", "milk", "organization") and year_val is not None:
                 report = AnalyticsService(db).detect_table_anomalies(sys_name, year_val)
                 if report is not None:
                     anomaly_payload = {
@@ -692,6 +890,7 @@ def get_reference_names(table_name: str, year: int | None = None) -> dict[str, A
 @router.post("/tables/{table_name:path}")
 def create_table_record(table_name: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Добавляет новую запись в указанную таблицу (или атомарно в cow + milk)."""
+    _require_writable()
     try:
         target = table_name.strip()
         with Database(DB_PATH) as db:
@@ -726,6 +925,7 @@ def create_table_record(table_name: str, payload: dict[str, Any]) -> dict[str, A
 @router.put("/tables/{table_name:path}")
 def update_table_record(table_name: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Обновляет существующую запись в указанной таблице."""
+    _require_writable()
     try:
         with Database(DB_PATH) as db:
             target = db.resolve_table_name(table_name.strip())
@@ -767,6 +967,7 @@ def update_table_record(table_name: str, payload: dict[str, Any]) -> dict[str, A
 @router.delete("/tables/{table_name:path}")
 def delete_table_record(table_name: str, payload: DeleteRecordRequest) -> dict[str, Any]:
     """Удаляет запись из указанной таблицы с проверкой ссылочной целостности."""
+    _require_writable()
     try:
         with Database(DB_PATH) as db:
             db.delete_record(table_name, payload.row_values)
@@ -820,6 +1021,7 @@ def import_excel(
     year: str = Form(...),
 ) -> dict[str, Any]:
     """Импортирует данные по коровам и молоку из загруженного .xlsx файла."""
+    _require_writable()
     try:
         raw_bytes = file.file.read()
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -1268,7 +1470,7 @@ def run_simulation_analyze(payload: SimulationAnalyzeRequest) -> dict[str, Any]:
 
 @router.post("/simulation/whatif")
 def run_simulation_whatif(payload: SimulationWhatIfRequest) -> dict[str, Any]:
-    """Выполняет сценарное моделирование «Что-если» по выбранному охвату."""
+    """Выполняет сценарное моделирование по выбранному охвату."""
     try:
         with Database(DB_PATH) as db:
             records = load_records(db, payload.year)

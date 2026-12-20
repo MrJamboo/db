@@ -54,10 +54,15 @@ def test_meta_and_overview_2022_2023(client: TestClient) -> None:
     assert len(meta["tables"]) == 6
     assert len(meta["simulation_strategies"]) == 3
     assert METRIC_YIELD in meta["calculated_metrics"]
+    assert "about_text" not in meta
+    assert meta["read_only"] is False
 
     ov22 = _strict_json(client.get("/api/overview", params={"year": 2022}))
     assert ov22["year"] == 2022
     assert ov22["farm_count"] == 57
+    assert ov22["total_org_count"] == 57
+    assert ov22["deltas"]["profit_comparable_basis"] == "with_sub"
+    assert ov22["deltas"]["profit_no_sub_pct"] is None
     assert [t["year"] for t in ov22["trends"]] == [2022, 2023, 2024]
     assert len(ov22["zones"]) >= 3
     assert sum(ov22["status_distribution"].values()) == 57
@@ -66,6 +71,11 @@ def test_meta_and_overview_2022_2023(client: TestClient) -> None:
     ov23 = _strict_json(client.get("/api/overview", params={"year": 2023}))
     assert ov23["year"] == 2023
     assert ov23["farm_count"] == 55
+    assert ov23["total_org_count"] == 57
+    assert ov23["deltas"]["profit_comparable_basis"] == "no_sub"
+    assert ov23["deltas"]["profit_no_sub_pct"] is not None
+    assert ov23["deltas"]["prev_farm_count"] == 57
+    assert ov23["deltas"]["farm_count_diff"] == -2
     assert [t["year"] for t in ov23["trends"]] == [2022, 2023, 2024]
     assert sum(ov23["status_distribution"].values()) == 55
     assert ov23["total_subsidy_k"] == 0.0
@@ -234,6 +244,19 @@ def test_correlation_pair_linear_and_multiple_polynomial(client: TestClient) -> 
     assert math.isfinite(multi_pred["predicted_y"])
     assert multi_pred["text"]
 
+    # Нулевая дисперсия в 2023 (господдержка = 0 у всех хозяйств) -> 400 с понятным русским сообщением
+    zero_var_res = client.post(
+        "/api/correlation/analyze",
+        json={
+            "year": 2023,
+            "model_type": "Линейная",
+            "y_name": y,
+            "x_names": ["Государственная поддержка молочной отрасли (тыс. руб.)"],
+        },
+    )
+    assert zero_var_res.status_code == 400
+    assert "дисперсия = 0" in zero_var_res.json()["detail"].lower()
+
 
 def test_simulation_scopes_analyze_whatif_and_optimize(client: TestClient) -> None:
     scopes = _strict_json(client.get("/api/simulation/scopes", params={"year": 2022}))
@@ -271,6 +294,31 @@ def test_simulation_scopes_analyze_whatif_and_optimize(client: TestClient) -> No
         assert opt["strategy"] == strategy
         assert len(opt["rows"]) == 57
         assert opt["allocated_budget_k"] <= budget_k + 1e-3
+
+
+def test_farm_profile_and_read_only_mode(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prof_res = client.get('/api/farms/АО "ИСКРА"/profile')
+    assert prof_res.status_code == 200
+    prof = _strict_json(prof_res)
+    assert prof["org_name"] == 'АО "ИСКРА"'
+    assert prof["raion_name"] and prof["zona_name"]
+    assert [y["year"] for y in prof["years"]] == [2022, 2023, 2024]
+    assert all(y["has_data"] is True for y in prof["years"])
+    assert all(y["region_avg_yield_kg"] is not None for y in prof["years"])
+    assert all(y["zone_avg_yield_kg"] is not None for y in prof["years"])
+
+    # Отсутствующая организация -> 404
+    missing = client.get("/api/farms/Несуществующее хозяйство/profile")
+    assert missing.status_code == 404
+
+    # Режим DEMO_READ_ONLY=1 блокирует запись с кодом 403
+    monkeypatch.setenv("DEMO_READ_ONLY", "1")
+    meta_ro = _strict_json(client.get("/api/meta"))
+    assert meta_ro["read_only"] is True
+    blocked = client.post("/api/tables/subject", json={"name": "Заблокированный край"})
+    assert blocked.status_code == 403
 
 
 def test_ensure_runtime_db_copies_seed_once(tmp_path: Path) -> None:

@@ -413,8 +413,16 @@ class AnalyticsService:
             _, m_rows = self.calculate_metric(m_name, year, resolve_org_name=False)
             return {int(r[2]): float(r[1]) for r in m_rows}
 
-        def grouped_from_map(m_map: dict[int, float]) -> list[list[float]]:
-            return [[m_map[oid] for oid in ids if oid in m_map] for ids in group_org_ids]
+        def grouped_from_map(
+            m_map: dict[int, float],
+            allowed_ids: set[int] | None = None,
+        ) -> list[list[float]]:
+            if allowed_ids is None:
+                return [[m_map[oid] for oid in ids if oid in m_map] for ids in group_org_ids]
+            return [
+                [m_map[oid] for oid in ids if oid in m_map and oid in allowed_ids]
+                for ids in group_org_ids
+            ]
 
         def grouped_from_db(table: str, col: str) -> list[list[float]]:
             result = []
@@ -422,6 +430,15 @@ class AnalyticsService:
                 vals = self.db.fetch_values_by_org_ids(table, col, ids, year=year)
                 result.append(vals if vals else [0.0])
             return result
+
+        sold_by_org = self.db.get_direct_indicator("milk", "realizovano_moloka", year)
+        full_cost_by_org = self.db.get_direct_indicator(
+            "milk", "polnaya_sebestoimost_realizovanogo_moloka", year
+        )
+        sales_active_ids = {oid for oid, val in sold_by_org.items() if val > 0.0}
+        prof_active_ids = {
+            oid for oid in sales_active_ids if full_cost_by_org.get(oid, 0.0) > 0.0
+        }
 
         counts = [len(ids) for ids in group_org_ids]
         avg_group = [_mean_rounded(vals, 1) for vals in group_values]
@@ -446,10 +463,19 @@ class AnalyticsService:
         avg_calves = [_mean_rounded(v, 0) for v in grouped_from_map(metric_map(METRIC_CALVES_PER_100))]
         avg_cost_cow = [_mean_rounded(v, 1) for v in grouped_from_map(metric_map(METRIC_COST_PER_COW))]
         avg_prod_cost = [_mean_rounded(v, 1) for v in grouped_from_map(metric_map(METRIC_PROD_COST_PER_CWT))]
-        avg_price = [_mean_rounded(v, 1) for v in grouped_from_map(metric_map(METRIC_AVG_SALE_PRICE))]
-        avg_profit = [_mean_rounded(v, 1) for v in grouped_from_map(metric_map(METRIC_PROFIT_PER_CWT))]
+        avg_price = [
+            _mean_rounded(v, 1)
+            for v in grouped_from_map(metric_map(METRIC_AVG_SALE_PRICE), sales_active_ids)
+        ]
+        avg_profit = [
+            _mean_rounded(v, 1)
+            for v in grouped_from_map(metric_map(METRIC_PROFIT_PER_CWT), sales_active_ids)
+        ]
         avg_market = [_mean_rounded(v, 1) for v in grouped_from_map(metric_map(METRIC_MARKETABILITY))]
-        avg_rent = [_mean_rounded(v, 1) for v in grouped_from_map(metric_map(METRIC_GROSS_PROFITABILITY))]
+        avg_rent = [
+            _mean_rounded(v, 1)
+            for v in grouped_from_map(metric_map(METRIC_GROSS_PROFITABILITY), prof_active_ids)
+        ]
 
         if group_type == 0:
             row_labels = GROUP_MODULE_ROWS_1
@@ -628,23 +654,40 @@ class AnalyticsService:
             _, profit_rows = self.calculate_metric(METRIC_PROFIT_PER_CWT, year, resolve_org_name=False)
             cols, rent_rows = self.calculate_metric(METRIC_GROSS_PROFITABILITY, year, resolve_org_name=False)
             id_to_name = self.db.get_id_to_name_map("organization")
-            profit_by_org = {int(r[2]): float(r[1]) for r in profit_rows}
+            sold_by_org = self.db.get_direct_indicator("milk", "realizovano_moloka", year)
+            full_cost_by_org = self.db.get_direct_indicator(
+                "milk", "polnaya_sebestoimost_realizovanogo_moloka", year
+            )
+
+            all_profit_by_org = {int(r[2]): float(r[1]) for r in profit_rows}
+            active_profit_by_org = {
+                oid: val
+                for oid, val in all_profit_by_org.items()
+                if sold_by_org.get(oid, 0.0) > 0.0 and full_cost_by_org.get(oid, 0.0) > 0.0
+            }
+            no_sales_count = len(all_profit_by_org) - len(active_profit_by_org)
 
             is_profitable = op_symbol == "рентабельных"
-            profitable_count = sum(1 for val in profit_by_org.values() if val >= 0.0)
-            unprofitable_count = len(profit_by_org) - profitable_count
+            profitable_count = sum(1 for val in active_profit_by_org.values() if val >= 0.0)
+            unprofitable_count = len(active_profit_by_org) - profitable_count
 
             filtered = [
                 [r[0], r[1], id_to_name.get(int(r[2]), str(r[2]))]
                 for r in rent_rows
-                if int(r[2]) in profit_by_org
-                and ((profit_by_org[int(r[2])] >= 0.0) if is_profitable else (profit_by_org[int(r[2])] < 0.0))
+                if int(r[2]) in active_profit_by_org
+                and (
+                    (active_profit_by_org[int(r[2])] >= 0.0)
+                    if is_profitable
+                    else (active_profit_by_org[int(r[2])] < 0.0)
+                )
             ]
             total = len(profit_rows)
-            share_pct = round((len(filtered) / total) * 100, 1) if total else 0.0
+            active_total = len(active_profit_by_org)
+            share_pct = round((len(filtered) / active_total) * 100, 1) if active_total else 0.0
             summary = (
                 f"Результаты:\n\n"
                 f"Общее количество организаций: {total}\n"
+                f"Организаций без реализации (исключены из расчёта): {no_sales_count}\n"
                 f"Количество рентабельных организаций: {profitable_count}\n"
                 f"Количество нерентабельных организаций: {unprofitable_count}\n"
                 f"Доля {op_symbol} организаций: {share_pct}%\n"
@@ -713,9 +756,9 @@ class AnalyticsService:
         table_or_display: str,
         year: int,
     ) -> AnomalyReport | None:
-        """Проверяет таблицы cow/milk на логические ошибки и выбросы по удельным показателям (метод IQR)."""
+        """Проверяет таблицы cow/milk/organization на логические ошибки и выбросы по удельным показателям (метод IQR)."""
         table = self.db.resolve_table_name(table_or_display)
-        if table not in ("cow", "milk"):
+        if table not in ("cow", "milk", "organization"):
             return None
 
         cols, rows = self.db.fetch_table_rows(table, year=int(year), resolve_fk=True)
@@ -838,6 +881,35 @@ class AnalyticsService:
             iqr_scored.extend(
                 self._iqr_unit_outliers(calves_per_100, "Выход приплода на 100 коров", "гол.", decimals=1)
             )
+
+        elif table == "organization":
+            for row in rows:
+                org = str(row[col_idx["nazvanie"]])
+                raw_area = row[col_idx["ploshad_selskoxozyastvennih_ugodiy"]]
+                area = None if raw_area is None else float(raw_area)
+
+                if area is not None and area < 0.0:
+                    logic_items.append(
+                        AnomalyItem(
+                            kind="logic",
+                            severity="error",
+                            organization=org,
+                            metric_name="Отрицательная площадь с.-х. угодий",
+                            message="Обнаружено отрицательное значение площади с.-х. угодий",
+                            value=round(area, 2),
+                        )
+                    )
+                elif area is None or area <= 0.0:
+                    logic_items.append(
+                        AnomalyItem(
+                            kind="logic",
+                            severity="warning",
+                            organization=org,
+                            metric_name="Нулевая площадь с.-х. угодий",
+                            message="Площадь с.-х. угодий равна 0 га — показатель поголовья на 100 га будет некорректным",
+                            value=0.0,
+                        )
+                    )
 
         logic_items.sort(key=lambda item: (0 if item.severity == "error" else 1, item.organization))
         iqr_scored.sort(key=lambda pair: pair[0], reverse=True)

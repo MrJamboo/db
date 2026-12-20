@@ -27,7 +27,7 @@ const PAGE_HEADERS: Record<NavPageId, { title: string; subtitle: string }> = {
     subtitle: "Готовые аналитические запросы и интервальные группировки по Стерджесу",
   },
   dashboard: {
-    title: "Дашборд аналитики",
+    title: "Графики группировок",
     subtitle: "Интерактивный конструктор диаграмм с умными рекомендациями и отчётом ИИ",
   },
   correlation: {
@@ -36,7 +36,7 @@ const PAGE_HEADERS: Record<NavPageId, { title: string; subtitle: string }> = {
   },
   simulation: {
     title: "Сценарии и субсидии",
-    subtitle: "Оценка окупаемости, симулятор «Что-если» и оптимизация господдержки",
+    subtitle: "Оценка окупаемости, сценарное моделирование и стресс-тестирование, оптимизация господдержки",
   },
   about: {
     title: "О программе",
@@ -76,6 +76,24 @@ const AppShell: React.FC = () => {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [activePage]);
+
+  useEffect(() => {
+    if (!meta || !activeYear || activePage === "overview") return;
+    const yearNum = Number(activeYear);
+    if (!Number.isFinite(yearNum)) return;
+    let cancelled = false;
+    api
+      .getSimulationScopes(yearNum)
+      .then((res) => {
+        if (!cancelled) setFarmCount(res.farms.length);
+      })
+      .catch(() => {
+        // Неблокирующее обновление счётчика в сайдбаре
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [meta, activeYear, activePage]);
 
   const handleYearsUpdated = useCallback(
     (newYears?: string[]) => {
@@ -137,6 +155,7 @@ const AppShell: React.FC = () => {
           years={meta.years.map(String)}
           activeYear={activeYear}
           onYearChange={setActiveYear}
+          readOnly={Boolean(meta.read_only)}
           onOpenMobileMenu={() => setMobileOpen(true)}
         />
 
@@ -147,8 +166,12 @@ const AppShell: React.FC = () => {
           {activePage === "database" && (
             <DatabasePage year={activeYear} meta={meta} onYearsUpdated={handleYearsUpdated} />
           )}
-          {activePage === "reports" && <ReportsPage year={activeYear} meta={meta} />}
-          {activePage === "dashboard" && <DashboardPage year={activeYear} meta={meta} />}
+          {activePage === "reports" && (
+            <ReportsPage year={activeYear} meta={meta} aiConfigured={Boolean(meta.ai_configured)} />
+          )}
+          {activePage === "dashboard" && (
+            <DashboardPage year={activeYear} meta={meta} aiConfigured={Boolean(meta.ai_configured)} />
+          )}
           {activePage === "correlation" && <CorrelationPage year={activeYear} meta={meta} />}
           {activePage === "simulation" && <SimulationPage year={activeYear} meta={meta} />}
           {activePage === "about" && (

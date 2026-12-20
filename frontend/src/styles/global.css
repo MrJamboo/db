@@ -1209,6 +1209,9 @@ a {
   .topbar {
     padding: 0 16px;
   }
+  .topbar-print-label {
+    display: none;
+  }
   .workspace {
     padding: 16px;
   }
@@ -1218,5 +1221,103 @@ a {
   .form-grid-2,
   .form-grid-3 {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==================== Interactive Farm Link & Muted AI Button ==================== */
+
+.btn-muted-ai {
+  background-color: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--ink-muted);
+}
+
+.btn-muted-ai:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.farm-link-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: var(--brand);
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(27, 94, 63, 0.28);
+  text-underline-offset: 3px;
+  transition: color var(--transition-fast), text-decoration-color var(--transition-fast);
+}
+
+.farm-link-btn:hover {
+  color: var(--brand-hover);
+  text-decoration-color: var(--brand);
+}
+
+/* ==================== Print / PDF ==================== */
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background-color: #ffffff !important;
+    color: #000000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .app-shell {
+    display: block;
+    background-color: #ffffff !important;
+  }
+
+  .sidebar,
+  .topbar,
+  .btn,
+  .tabs,
+  .subtabs,
+  .segmented,
+  .datatable-toolbar,
+  .toast-stack {
+    display: none !important;
+  }
+
+  .main-area,
+  .main-content {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+
+  .workspace {
+    max-width: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .card,
+  .kpi-card,
+  .datatable-wrap,
+  .alert {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .datatable-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .farm-link-btn {
+    color: var(--ink) !important;
+    text-decoration: none !important;
   }
 }

@@ -40,6 +40,15 @@ def correlation_strength_label(r: float) -> tuple[str, str]:
     return strength, direction
 
 
+def _check_zero_variance(values: np.ndarray, indicator_name: str) -> None:
+    """Проверяет, что показатель имеет ненулевой размах (дисперсию) перед регрессией."""
+    if len(values) > 0 and float(np.ptp(values)) == 0.0:
+        raise ValueError(
+            f"Показатель «{indicator_name}» имеет одинаковые значения за выбранный год "
+            "(дисперсия = 0) — корреляционно-регрессионный анализ невозможен."
+        )
+
+
 # -------------------- Парная регрессия --------------------
 
 
@@ -62,6 +71,9 @@ def fit_pair_regression(
 
     if len(x_clean) < 3:
         raise ValueError("Недостаточно наблюдений для парной регрессии (требуется минимум 3).")
+
+    _check_zero_variance(x_clean, x_name)
+    _check_zero_variance(y_clean, y_name)
 
     note = ""
     if model_type == "Линейная":
@@ -116,6 +128,8 @@ def fit_pair_regression(
             raise ValueError(
                 "Для степенной модели требуются минимум 3 наблюдения со строго положительными X и Y."
             )
+        _check_zero_variance(x_pos, x_name)
+        _check_zero_variance(y_pos, y_name)
         if excluded > 0:
             note = f"Исключено наблюдений с неположительными X или Y: {excluded}."
         log_x, log_y = np.log(x_pos), np.log(y_pos)
@@ -169,6 +183,8 @@ def fit_pair_regression(
             raise ValueError(
                 "Для экспоненциальной модели требуются минимум 3 наблюдения со строго положительным Y."
             )
+        _check_zero_variance(x_pos, x_name)
+        _check_zero_variance(y_pos, y_name)
         if excluded > 0:
             note = f"Исключено наблюдений с неположительным Y: {excluded}."
         log_y = np.log(y_pos)
@@ -265,6 +281,14 @@ def fit_multiple_regression(
     x_raw = np.column_stack([np.asarray(x_values_dict[name], dtype=float) for name in x_names])
     y_raw = np.asarray(y_values, dtype=float)
 
+    valid_raw = ~(np.isnan(y_raw) | np.isnan(x_raw).any(axis=1))
+    x_raw_valid = x_raw[valid_raw]
+    y_raw_valid = y_raw[valid_raw]
+    if len(y_raw_valid) >= 2:
+        _check_zero_variance(y_raw_valid, y_name)
+        for idx, name in enumerate(x_names):
+            _check_zero_variance(x_raw_valid[:, idx], name)
+
     poly_transformer: PolynomialFeatures | None = None
     coef_names: list[str] = list(x_names)
     transform_y = False
@@ -306,6 +330,10 @@ def fit_multiple_regression(
     k = x_clean.shape[1]
     if n <= k + 1:
         return None
+
+    _check_zero_variance(y_clean, y_name)
+    for idx in range(k):
+        _check_zero_variance(x_clean[:, idx], coef_names[idx])
 
     model = LinearRegression()
     model.fit(x_clean, y_clean)

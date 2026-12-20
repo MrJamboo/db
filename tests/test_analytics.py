@@ -86,10 +86,12 @@ def test_report_queries_1_to_5(analytics: AnalyticsService) -> None:
     q4 = analytics.run_report_query(4, "<", 10, 2022)
     assert len(q4.rows) > 0
 
-    # Проверка исправления перепутанных счётчиков рентабельных/нерентабельных
+    # Проверка исключения 3 хозяйств без реализации из классификации Q5 в 2022 году
     q5_prof = analytics.run_report_query(5, "рентабельных", None, 2022)
     q5_unprof = analytics.run_report_query(5, "нерентабельных", None, 2022)
-    assert len(q5_prof.rows) + len(q5_unprof.rows) == 57
+    assert len(q5_prof.rows) == 45
+    assert len(q5_unprof.rows) == 9
+    assert "без реализации" in q5_prof.summary_text
     assert f"Количество рентабельных организаций: {len(q5_prof.rows)}" in q5_prof.summary_text
     assert f"Количество нерентабельных организаций: {len(q5_unprof.rows)}" in q5_prof.summary_text
     assert f"Количество рентабельных организаций: {len(q5_prof.rows)}" in q5_unprof.summary_text
@@ -112,13 +114,23 @@ def test_detect_table_anomalies_and_scale_invariance(
 ) -> None:
     import shutil
 
-    # 1. Реальные данные 2022 по молоку: логические проверки (нулевая реализация) + IQR удельных показателей
+    # 1. Реальные данные 2022 по молоку и организациям: логические проверки + IQR удельных показателей
     milk_report = analytics.detect_table_anomalies("milk", 2022)
     assert milk_report is not None
     assert "IQR" in milk_report.method
     assert any(item.kind == "logic" and item.metric_name == "Нулевая реализация" for item in milk_report.items)
     assert any(item.kind == "iqr" for item in milk_report.items)
     assert "Контроль качества данных" in milk_report.format_message()
+
+    org_report = analytics.detect_table_anomalies("organization", 2022)
+    assert org_report is not None
+    assert any(
+        item.kind == "logic"
+        and item.severity == "warning"
+        and item.organization == 'ООО "Солянское"'
+        and item.metric_name == "Нулевая площадь с.-х. угодий"
+        for item in org_report.items
+    )
 
     # 2. Инвариантность к масштабу хозяйства на временной копии БД
     db_copy = tmp_path / "anomaly_scale.db"

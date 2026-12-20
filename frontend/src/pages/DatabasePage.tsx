@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Download,
   FileSpreadsheet,
+  Lock,
   Pencil,
   Plus,
   Trash2,
@@ -438,6 +439,8 @@ export const DatabasePage: React.FC<DatabasePageProps> = ({ year, meta, onYearsU
   };
 
   const exampleRows = useMemo(() => normalizeExampleRows(meta.import_example_rows), [meta]);
+  const isReadOnly = Boolean(meta.read_only);
+  const readOnlyTooltip = "Редактирование отключено в демо-режиме";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }} data-testid="database-page">
@@ -473,10 +476,24 @@ export const DatabasePage: React.FC<DatabasePageProps> = ({ year, meta, onYearsU
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {isReadOnly && (
+            <span
+              className="badge badge-amber"
+              title={readOnlyTooltip}
+              data-testid="db-readonly-badge"
+            >
+              <Lock size={12} />
+              Демо-режим (только чтение)
+            </span>
+          )}
           <button
             type="button"
             className="btn btn-primary"
-            onClick={openAddModal}
+            disabled={isReadOnly}
+            title={isReadOnly ? readOnlyTooltip : "Добавить новую запись"}
+            onClick={() => {
+              if (!isReadOnly) openAddModal();
+            }}
             data-testid="db-add-btn"
           >
             <Plus size={16} />
@@ -485,14 +502,18 @@ export const DatabasePage: React.FC<DatabasePageProps> = ({ year, meta, onYearsU
           <button
             type="button"
             className="btn"
-            disabled={!canEditSelected}
-            onClick={openEditModal}
+            disabled={isReadOnly || !canEditSelected}
+            onClick={() => {
+              if (!isReadOnly) openEditModal();
+            }}
             title={
-              !tableData?.editable
-                ? "Расчётные показатели нельзя редактировать"
-                : selectedIndices.length !== 1
-                  ? "Выберите ровно одну строку"
-                  : "Редактировать выбранную строку"
+              isReadOnly
+                ? readOnlyTooltip
+                : !tableData?.editable
+                  ? "Расчётные показатели нельзя редактировать"
+                  : selectedIndices.length !== 1
+                    ? "Выберите ровно одну строку"
+                    : "Редактировать выбранную строку"
             }
             data-testid="db-edit-btn"
           >
@@ -502,8 +523,19 @@ export const DatabasePage: React.FC<DatabasePageProps> = ({ year, meta, onYearsU
           <button
             type="button"
             className="btn btn-danger-outline"
-            disabled={!tableData?.editable || selectedIndices.length !== 1}
-            onClick={() => setDeleteOpen(true)}
+            disabled={isReadOnly || !tableData?.editable || selectedIndices.length !== 1}
+            title={
+              isReadOnly
+                ? readOnlyTooltip
+                : !tableData?.editable
+                  ? "Расчётные показатели нельзя удалять"
+                  : selectedIndices.length !== 1
+                    ? "Выберите ровно одну строку"
+                    : "Удалить выбранную строку"
+            }
+            onClick={() => {
+              if (!isReadOnly) setDeleteOpen(true);
+            }}
             data-testid="db-delete-btn"
           >
             <Trash2 size={15} />
@@ -512,7 +544,10 @@ export const DatabasePage: React.FC<DatabasePageProps> = ({ year, meta, onYearsU
           <button
             type="button"
             className="btn btn-soft"
+            disabled={isReadOnly}
+            title={isReadOnly ? readOnlyTooltip : "Импорт данных из файла Excel"}
             onClick={() => {
+              if (isReadOnly) return;
               setImportFile(null);
               setImportResult(null);
               setImportYear(year);

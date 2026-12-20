@@ -1,5 +1,5 @@
 import React from "react";
-import { Menu } from "lucide-react";
+import { Lock, Menu, Printer } from "lucide-react";
 
 interface TopBarProps {
   title: string;
@@ -7,6 +7,7 @@ interface TopBarProps {
   years: string[];
   activeYear: string;
   onYearChange: (year: string) => void;
+  readOnly?: boolean;
   actions?: React.ReactNode;
   onOpenMobileMenu: () => void;
 }
@@ -17,6 +18,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   years,
   activeYear,
   onYearChange,
+  readOnly = false,
   actions,
   onOpenMobileMenu,
 }) => {
@@ -40,7 +42,28 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="topbar-right">
+        {readOnly && (
+          <span
+            className="badge badge-amber"
+            title="Демо-режим (только чтение): редактирование базы данных отключено"
+            data-testid="topbar-readonly-badge"
+          >
+            <Lock size={12} />
+            Демо-режим
+          </span>
+        )}
         {actions}
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => window.print()}
+          title="Печать или сохранение отчёта в PDF"
+          aria-label="Печать / PDF"
+          data-testid="topbar-print-btn"
+        >
+          <Printer size={15} />
+          <span className="topbar-print-label">Печать / PDF</span>
+        </button>
         {years.length > 0 && (
           <div
             className="segmented"

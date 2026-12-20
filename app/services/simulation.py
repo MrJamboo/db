@@ -1,4 +1,4 @@
-"""Сервис сценарного моделирования «Что-если» и оптимизации господдержки молочной отрасли."""
+"""Сервис сценарного моделирования и оптимизации господдержки молочной отрасли."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ class AnalysisResult:
 
 @dataclass(frozen=True)
 class ScenarioParams:
-    """Параметры сценарного анализа «Что-если» (изменения в процентах)."""
+    """Параметры сценарного моделирования (изменения в процентах)."""
 
     price_delta_pct: float = 0.0
     cost_delta_pct: float = 0.0
@@ -140,7 +140,7 @@ class ScenarioFarmComparison:
 
 @dataclass(frozen=True)
 class ScenarioResult:
-    """Полный результат расчёта сценария «Что-если»."""
+    """Полный результат расчёта сценарного моделирования."""
 
     params: ScenarioParams
     base: AnalysisResult
@@ -348,7 +348,7 @@ def analyze(records: Sequence[FarmFinancialRecord]) -> AnalysisResult:
 
 
 def simulate(records: Sequence[FarmFinancialRecord], params: ScenarioParams) -> ScenarioResult:
-    """Моделирует сценарий «Что-если» и сравнивает его с базовым состоянием."""
+    """Выполняет расчёт сценарного моделирования и сравнивает его с базовым состоянием."""
     vol_mult = max(0.0, 1.0 + params.volume_delta_pct / 100.0)
     price_mult = max(0.0, 1.0 + params.price_delta_pct / 100.0)
     cost_mult = max(0.0, 1.0 + params.cost_delta_pct / 100.0)

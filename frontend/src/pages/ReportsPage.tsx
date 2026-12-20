@@ -31,6 +31,7 @@ import { formatNumber } from "../lib/format";
 interface ReportsPageProps {
   year: string;
   meta: MetaResponse;
+  aiConfigured?: boolean;
 }
 
 const DEFAULT_QUERIES: ReportQueryMetaItem[] = [
@@ -89,8 +90,9 @@ function normalizeQueries(raw: MetaResponse["report_queries"]): ReportQueryMetaI
 
 const OPS = [">", ">=", "<", "<=", "="];
 
-export const ReportsPage: React.FC<ReportsPageProps> = ({ year, meta }) => {
+export const ReportsPage: React.FC<ReportsPageProps> = ({ year, meta, aiConfigured }) => {
   const { showToast } = useToast();
+  const isAiReady = aiConfigured ?? Boolean(meta.ai_configured);
   const [subTab, setSubTab] = useState<"queries" | "grouping">("queries");
 
   // Sub-tab 1: Queries
@@ -555,8 +557,15 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ year, meta }) => {
 
             <button
               type="button"
-              className="btn btn-soft"
-              disabled={!groupingResult}
+              className={`btn ${isAiReady ? "btn-soft" : "btn-muted-ai"}`}
+              disabled={!groupingResult || !isAiReady}
+              title={
+                !isAiReady
+                  ? "Для ИИ-анализа задайте MISTRAL_API_KEY в .env или переменных окружения"
+                  : !groupingResult
+                    ? "Сначала постройте группировку"
+                    : "Сформировать аналитический отчёт с помощью Mistral AI"
+              }
               onClick={() => setAiModalOpen(true)}
               data-testid="grouping-ai-btn"
             >
@@ -636,7 +645,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ year, meta }) => {
         open={aiModalOpen}
         onClose={() => setAiModalOpen(false)}
         rows={aiPayloadRows}
-        aiConfigured={meta.ai_configured}
+        aiConfigured={isAiReady}
         title="ИИ-анализ интервальной группировки"
       />
     </div>

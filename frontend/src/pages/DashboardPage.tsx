@@ -30,6 +30,7 @@ import { formatNumber } from "../lib/format";
 interface DashboardPageProps {
   year: string;
   meta: MetaResponse;
+  aiConfigured?: boolean;
 }
 
 interface DashboardCardItem {
@@ -254,8 +255,9 @@ function buildCardOption(card: DashboardCardItem): EChartsOption {
   };
 }
 
-export const DashboardPage: React.FC<DashboardPageProps> = ({ year, meta }) => {
+export const DashboardPage: React.FC<DashboardPageProps> = ({ year, meta, aiConfigured }) => {
   const { showToast } = useToast();
+  const isAiReady = aiConfigured ?? Boolean(meta.ai_configured);
   const groupTitles = useMemo(
     () =>
       meta.group_titles?.length
@@ -528,8 +530,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ year, meta }) => {
 
         <button
           type="button"
-          className="btn btn-soft"
-          disabled={cards.length === 0}
+          className={`btn ${isAiReady ? "btn-soft" : "btn-muted-ai"}`}
+          disabled={cards.length === 0 || !isAiReady}
+          title={
+            !isAiReady
+              ? "Для ИИ-анализа задайте MISTRAL_API_KEY в .env или переменных окружения"
+              : cards.length === 0
+                ? "Добавьте хотя бы один график"
+                : "Сформировать аналитический отчёт по графикам с помощью Mistral AI"
+          }
           onClick={() => setAiModalOpen(true)}
           data-testid="dash-ai-btn"
         >
@@ -610,7 +619,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ year, meta }) => {
       {cards.length === 0 ? (
         <div className="card empty-state" data-testid="dash-empty-state">
           <BarChart3 size={42} color="#1B5E3F" strokeWidth={1.6} />
-          <div className="empty-state-title">Конструктор дашборда пока пуст</div>
+          <div className="empty-state-title">Конструктор графиков группировок пока пуст</div>
           <span style={{ maxWidth: 480 }}>
             Выберите таблицу группировки, показатель и тип диаграммы в панели выше или соберите
             готовый набор показателей в один клик.
@@ -624,7 +633,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ year, meta }) => {
             data-testid="dash-demo-btn"
           >
             <BarChart3 size={16} />
-            Собрать типовой дашборд
+            Собрать типовой набор графиков
           </button>
         </div>
       ) : (
@@ -663,8 +672,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ year, meta }) => {
         open={aiModalOpen}
         onClose={() => setAiModalOpen(false)}
         rows={aiPayloadRows}
-        aiConfigured={meta.ai_configured}
-        title="ИИ-анализ графиков дашборда"
+        aiConfigured={isAiReady}
+        title="ИИ-анализ графиков группировок"
       />
     </div>
   );

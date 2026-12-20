@@ -13,6 +13,7 @@ import type {
 } from "../api/types";
 import { DataTable } from "../components/DataTable";
 import { EChartBox } from "../components/EChartBox";
+import { FarmProfileModal } from "../components/FarmProfileModal";
 import { KpiCard } from "../components/KpiCard";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/Toast";
@@ -82,6 +83,7 @@ function normalizeStrategies(raw: MetaResponse["simulation_strategies"]): Array<
 export const SimulationPage: React.FC<SimulationPageProps> = ({ year, meta }) => {
   const { showToast } = useToast();
   const [subTab, setSubTab] = useState<SimSubTab>("payback");
+  const [selectedFarm, setSelectedFarm] = useState<string | null>(null);
 
   const scopeLevels = useMemo(
     () =>
@@ -599,7 +601,7 @@ export const SimulationPage: React.FC<SimulationPageProps> = ({ year, meta }) =>
           onClick={() => setSubTab("whatif")}
           data-testid="sim-tab-whatif"
         >
-          Симулятор «Что-если»
+          Сценарное моделирование
         </button>
         <button
           type="button"
@@ -713,9 +715,26 @@ export const SimulationPage: React.FC<SimulationPageProps> = ({ year, meta }) =>
                 exportFilename={`payback_${year}.xlsx`}
                 exportHeaderLines={[`Окупаемость и субсидии (${year} г., ${scopeLevel})`]}
                 selectable={false}
-                renderCell={(col, val) =>
-                  col === "Статус" ? <StatusBadge status={String(val ?? "")} /> : undefined
-                }
+                renderCell={(col, val) => {
+                  if (col === "Хозяйство" && val && String(val) !== "—") {
+                    const name = String(val);
+                    return (
+                      <button
+                        type="button"
+                        className="farm-link-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedFarm(name);
+                        }}
+                        title="Открыть профиль хозяйства за 2022–2024 гг."
+                      >
+                        {name}
+                      </button>
+                    );
+                  }
+                  if (col === "Статус") return <StatusBadge status={String(val ?? "")} />;
+                  return undefined;
+                }}
                 testId="sim-payback-table"
               />
             </div>
@@ -723,15 +742,15 @@ export const SimulationPage: React.FC<SimulationPageProps> = ({ year, meta }) =>
         </>
       )}
 
-      {/* ==================== TAB 2: Симулятор Что-если ==================== */}
+      {/* ==================== TAB 2: Сценарное моделирование ==================== */}
       {subTab === "whatif" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
               <div>
-                <h2 className="card-title">Рычаги сценария «Что-если»</h2>
+                <h2 className="card-title">Рычаги сценария показателей</h2>
                 <p className="card-subtitle">
-                  Изменяйте параметры в реальном времени или используйте готовый стресс-пресет
+                  Сценарное моделирование и стресс-тестирование: изменяйте параметры в реальном времени или используйте готовый стресс-пресет
                 </p>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -925,11 +944,28 @@ export const SimulationPage: React.FC<SimulationPageProps> = ({ year, meta }) =>
                 ]}
                 rows={whatIfRows}
                 exportFilename={`whatif_${year}.xlsx`}
-                exportHeaderLines={[`Сценарий Что-если (${year} г., ${scopeLevel})`]}
+                exportHeaderLines={[`Сценарное моделирование (${year} г., ${scopeLevel})`]}
                 selectable={false}
-                renderCell={(col, val) =>
-                  col.startsWith("Статус") ? <StatusBadge status={String(val ?? "")} /> : undefined
-                }
+                renderCell={(col, val) => {
+                  if (col === "Хозяйство" && val && String(val) !== "—") {
+                    const name = String(val);
+                    return (
+                      <button
+                        type="button"
+                        className="farm-link-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedFarm(name);
+                        }}
+                        title="Открыть профиль хозяйства за 2022–2024 гг."
+                      >
+                        {name}
+                      </button>
+                    );
+                  }
+                  if (col.startsWith("Статус")) return <StatusBadge status={String(val ?? "")} />;
+                  return undefined;
+                }}
                 testId="sim-whatif-table"
               />
             </>
@@ -1098,9 +1134,26 @@ export const SimulationPage: React.FC<SimulationPageProps> = ({ year, meta }) =>
                 exportFilename={`optimization_${optResult.strategy}_${year}.xlsx`}
                 exportHeaderLines={[optResult.status_message]}
                 selectable={false}
-                renderCell={(col, val) =>
-                  col.endsWith("статус") ? <StatusBadge status={String(val ?? "")} /> : undefined
-                }
+                renderCell={(col, val) => {
+                  if (col === "Хозяйство" && val && String(val) !== "—") {
+                    const name = String(val);
+                    return (
+                      <button
+                        type="button"
+                        className="farm-link-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedFarm(name);
+                        }}
+                        title="Открыть профиль хозяйства за 2022–2024 гг."
+                      >
+                        {name}
+                      </button>
+                    );
+                  }
+                  if (col.endsWith("статус")) return <StatusBadge status={String(val ?? "")} />;
+                  return undefined;
+                }}
                 testId="sim-opt-table"
               />
             </>
@@ -1117,6 +1170,8 @@ export const SimulationPage: React.FC<SimulationPageProps> = ({ year, meta }) =>
           )}
         </div>
       )}
+
+      <FarmProfileModal orgName={selectedFarm} onClose={() => setSelectedFarm(null)} />
     </div>
   );
 };

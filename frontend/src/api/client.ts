@@ -3,6 +3,7 @@ import type {
   CorrelationAnalyzeResponse,
   CorrelationPredictResponse,
   DashboardDataResponse,
+  FarmProfileResponse,
   GroupingResponse,
   ImportExcelResponse,
   MetaResponse,
@@ -95,6 +96,10 @@ export const api = {
 
   getOverview(year: number | string): Promise<OverviewResponse> {
     return requestJson<OverviewResponse>(`/api/overview?year=${encodeURIComponent(String(year))}`);
+  },
+
+  getFarmProfile(orgName: string): Promise<FarmProfileResponse> {
+    return requestJson<FarmProfileResponse>(`/api/farms/${encodeURIComponent(orgName)}/profile`);
   },
 
   getTableData(
